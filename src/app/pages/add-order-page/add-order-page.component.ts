@@ -349,9 +349,10 @@ export class AddOrderPageComponent implements OnInit {
 		this.inSubmission = true;
 
 		let ordersLength: number = 0;
+		const year = this.orderForm.value.loadDate?.getFullYear();
 
 		this.orders$.subscribe((orders) => {
-			ordersLength = orders.filter((order) => order?.orderNumber?.endsWith('2026')).length;
+			ordersLength = orders.filter((order) => order?.orderNumber?.endsWith(`/${year}`)).length;
 		});
 
 		const orderNumber = this.orderNumberGen.numberGenerator(ordersLength + 10, this.orderForm.value.loadDate);

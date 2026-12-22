@@ -45,8 +45,9 @@ Two independent reviewers checked the branch; one of them checked the fixes thre
 - **Order form:** stored dates (milliseconds, ISO text or a Timestamp) are turned into `Date` when an order is opened, so it saves without picking them again. An order also keeps its own client and carrier when their data was changed or deleted later; the dropdown used to clear them. A copied order takes the current customer data instead.
 - **Documents-only access:** `AuthService.access$` reads `docsOnly` from `users/{uid}` on every start, so a reload no longer opens the whole application. If that document cannot be read, the user gets full access; the alternative would lock everybody out when the rules forbid the read. Real protection depends on the Firestore rules.
 - **Customer form:** a missing email or phone is saved as an empty text instead of `undefined`, which Firestore rejects.
+- **Order numbers:** the year `2026` was fixed in the code, so numbers would have repeated from January 2027. Orders are now counted per year of loading, starting from 10.
 
 ## Known limits
 
-- The order number counter in the order form counts only orders ending with `2026`, so it stops growing for orders loaded in 2027 and repeats the same number.
+- A new order gets the number of loaded orders of its loading year plus 10. The number can repeat when an order was deleted, when somebody else added one after the list was loaded, or when the order form is opened directly or reloaded, because that page does not load the orders itself.
 - The tables use the `date` pipe directly, which fails for a record whose date is still a Firestore Timestamp (saved before October 2024).

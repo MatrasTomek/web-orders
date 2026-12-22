@@ -7,8 +7,10 @@ describe('AddOrderPageComponent', () => {
 	const loadDate = new Date(2026, 4, 12, 8, 30).getTime();
 	const unloadDate = new Date(2026, 4, 14, 16, 0).getTime();
 	const client = { id: 'c1', name: 'OMEGA', adress: 'Tarnów', vat: 'PL1234567890' };
-	let customers: object[] = [];
+	let customers: object[];
 	let dispatch: jasmine.Spy;
+
+	beforeEach(() => (customers = []));
 
 	function open(orderDetails: object, orderNumber = '7/MAJ/2026', id: string | null = '1'): AddOrderPageComponent {
 		dispatch = jasmine.createSpy('dispatch');
@@ -60,6 +62,17 @@ describe('AddOrderPageComponent', () => {
 		const component = open({ loadDate, unloadDate }, '', null);
 		expect(component.selectedCustomer).toEqual(changed);
 		expect(component.selectedCarrier).toBeNull();
+	});
+
+	it('counts orders separately for every year of loading', () => {
+		customers = ['10/GRU/2026', '11/GRU/2026', '10/STY/2027', undefined].map((orderNumber) => ({ orderNumber }));
+		const numberFor = (date: Date) => {
+			open({ loadDate: date.getTime(), unloadDate: date.getTime() }, '').acceptAllForm();
+			return dispatch.calls.mostRecent().args[0].order.orderNumber;
+		};
+		expect(numberFor(new Date(2026, 11, 31))).toBe('12/GRU/2026');
+		expect(numberFor(new Date(2027, 0, 4))).toBe('11/STY/2027');
+		expect(numberFor(new Date(2028, 0, 3))).toBe('10/STY/2028');
 	});
 
 	it('asks for the date again when the stored one cannot be read', () => {
