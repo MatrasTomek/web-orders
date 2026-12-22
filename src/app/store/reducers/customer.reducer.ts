@@ -1,4 +1,5 @@
 import { createReducer, on } from '@ngrx/store';
+import { applyChanges, revertChanges } from '../../utils/object-path';
 import {
 	loadCustomers,
 	loadCustomersSuccess,
@@ -12,6 +13,8 @@ import {
 	deleteCustomer,
 	deleteCustomerSuccess,
 	deleteCustomerFailure,
+	patchCustomer,
+	patchCustomerFailure,
 } from '../actions/customer.actions';
 import ICustomer from '../../models/customer.model';
 
@@ -52,5 +55,14 @@ export const customerReducer = createReducer(
 		customers: state.customers.filter((c) => c.id !== customerId),
 		loading: false,
 	})),
-	on(deleteCustomerFailure, (state, { error }) => ({ ...state, error, loading: false }))
+	on(deleteCustomerFailure, (state, { error }) => ({ ...state, error, loading: false })),
+	on(patchCustomer, (state, { customerId, changes }) => ({
+		...state,
+		customers: state.customers.map((item) => (item.id === customerId ? applyChanges(item, changes) : item)),
+	})),
+	on(patchCustomerFailure, (state, { customerId, changes, previous, error }) => ({
+		...state,
+		customers: state.customers.map((item) => (item.id === customerId ? revertChanges(item, changes, previous) : item)),
+		error,
+	}))
 );

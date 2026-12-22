@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { AngularFirestore, AngularFirestoreCollection, DocumentReference } from '@angular/fire/compat/firestore';
 import { IOrder } from '../models/order.model';
+import { FieldChanges } from '../utils/object-path';
 
 @Injectable({
 	providedIn: 'root',
@@ -23,6 +24,11 @@ export class OrderService {
 
 	public async editOrder(id: string, order: IOrder) {
 		return this.orderCollection.doc(id).update(order);
+	}
+
+	/** Writes only the given fields; dot paths leave the other fields of a nested object untouched. */
+	public async patchOrder(id: string, changes: FieldChanges) {
+		return this.orderCollection.doc(id).update(changes as Partial<IOrder>);
 	}
 
 	public async deleteOrder(orderId: string) {

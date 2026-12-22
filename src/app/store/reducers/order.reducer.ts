@@ -1,4 +1,5 @@
 import { createReducer, on } from '@ngrx/store';
+import { applyChanges, revertChanges } from '../../utils/object-path';
 import {
 	loadOrders,
 	loadOrdersSuccess,
@@ -12,6 +13,8 @@ import {
 	deleteOrder,
 	deleteOrderSuccess,
 	deleteOrderFailure,
+	patchOrder,
+	patchOrderFailure,
 } from '../actions/order.actions';
 import { IOrder } from '../../models/order.model';
 
@@ -52,5 +55,14 @@ export const orderReducer = createReducer(
 		orders: state.orders.filter((c) => c.id !== orderId),
 		loading: false,
 	})),
-	on(deleteOrderFailure, (state, { error }) => ({ ...state, error, loading: false }))
+	on(deleteOrderFailure, (state, { error }) => ({ ...state, error, loading: false })),
+	on(patchOrder, (state, { orderId, changes }) => ({
+		...state,
+		orders: state.orders.map((item) => (item.id === orderId ? applyChanges(item, changes) : item)),
+	})),
+	on(patchOrderFailure, (state, { orderId, changes, previous, error }) => ({
+		...state,
+		orders: state.orders.map((item) => (item.id === orderId ? revertChanges(item, changes, previous) : item)),
+		error,
+	}))
 );
