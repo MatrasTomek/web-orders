@@ -1,0 +1,53 @@
+@import 'mixins';
+
+.cell-view {
+	// An empty value still needs an area to click.
+	min-height: 1.75rem;
+	padding: 0.15rem 0.35rem;
+	margin: 0 -0.35rem;
+	border: 1px dashed transparent;
+	border-radius: $primeBorderRadius;
+	cursor: text;
+	overflow-wrap: anywhere;
+
+	&:hover,
+	&:focus-visible {
+		border-color: $contentColor;
+		outline: none;
+	}
+
+	// Visible to screen readers only.
+	&__hint {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+.cell-editor {
+	width: 100%;
+	min-width: 8rem;
+	padding: 0.35rem;
+	font: inherit;
+	color: $contentColor;
+	background: $elementsBgColor;
+	border: 1px solid $hoverLinkColor;
+	border-radius: $primeBorderRadius;
+	color-scheme: dark;
+
+	&[aria-invalid='true'] {
+		border-color: $warningLite;
+	}
+}
+
+.cell-error {
+	margin-top: 0.25rem;
+	padding: 0.15rem 0.35rem;
+	font-size: $xxs-fz;
+	color: $darkContentColor;
+	background: $warningLite;
+	border-radius: $primeBorderRadius;
+}

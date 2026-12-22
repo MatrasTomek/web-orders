@@ -1,0 +1,42 @@
+<div
+	*ngIf="!editing; else editMode"
+	#view
+	class="cell-view"
+	role="button"
+	tabindex="0"
+	title="Kliknij, aby edytować"
+	(click)="open()"
+	(keydown.enter)="open($event)"
+	(keydown.f2)="open($event)"
+>
+	<ng-content></ng-content>
+	<span class="cell-view__hint">Edytuj: {{ label }}</span>
+</div>
+
+<ng-template #editMode>
+	<select
+		*ngIf="type === 'select'; else input"
+		#editor
+		class="cell-editor"
+		[attr.aria-label]="label"
+		(keydown)="onEditorKeydown($event)"
+		(blur)="commit()"
+	>
+		<option *ngFor="let option of options" [value]="option.value">{{ option.label }}</option>
+	</select>
+	<ng-template #input>
+		<input
+			#editor
+			class="cell-editor"
+			autocomplete="off"
+			[type]="type === 'date' ? 'date' : 'text'"
+			[attr.inputmode]="type === 'amount' ? 'decimal' : type === 'integer' ? 'numeric' : null"
+			[attr.aria-label]="label"
+			[attr.aria-invalid]="!!error"
+			[attr.aria-describedby]="error ? errorId : null"
+			(keydown)="onEditorKeydown($event)"
+			(blur)="commit()"
+		/>
+	</ng-template>
+	<div *ngIf="error" class="cell-error" role="alert" [id]="errorId">{{ error }}</div>
+</ng-template>
