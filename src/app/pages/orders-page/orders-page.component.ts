@@ -60,6 +60,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 					this.ordersList,
 					orders.filter((order) => !isStandaloneDocumentOrder(order)),
 				);
+				this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
 			}
 		});
 

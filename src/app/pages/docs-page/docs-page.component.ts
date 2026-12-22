@@ -59,6 +59,8 @@ export class DocsPageComponent implements OnInit {
 
 					return order;
 				});
+				// The modal must show the new document after a replacement.
+				this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
 			}
 		});
 	}

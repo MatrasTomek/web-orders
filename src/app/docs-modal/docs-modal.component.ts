@@ -22,7 +22,7 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 	errorMessage = '';
 	successMessage = '';
 	showUploadView = false;
-	/** Failure of an upload whose order is no longer open in the modal. */
+	/** Failure of an upload whose order is no longer on screen: the modal was closed or shows another order. */
 	backgroundError = '';
 
 	constructor(
@@ -59,6 +59,8 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 		if (input.files && input.files.length > 0) {
 			this.selectedFile = input.files[0];
 			this.errorMessage = '';
+			// Otherwise the browser reports no change when the same file is chosen again.
+			input.value = '';
 		}
 	}
 
@@ -75,8 +77,9 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 		this.successMessage = '';
 		this.backgroundError = '';
 
-		this.documentService
-			.uploadDocument(this.selectedFile, carrierName, order.orderDetails?.unloadDate)
+		const file = this.selectedFile;
+		// `defer` turns an exception, e.g. for a missing unloading date, into an error handled below.
+		defer(() => this.documentService.uploadDocument(file, carrierName, order.orderDetails?.unloadDate))
 			.pipe(switchMap(({ url }) => this.saveUrl(order.id!, url)))
 			.subscribe({
 				next: (saved) =>
@@ -101,18 +104,22 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 
 	private finishUpload(order: IOrder, error: string): void {
 		this.isUploading = false;
-		// The modal may have been opened for another order in the meantime.
-		if (this.activeOrder?.id !== order.id) {
-			this.backgroundError = error && `Zlecenie ${order.orderNumber || ''}: ${error}`;
-			return;
-		}
-
-		this.errorMessage = error;
-		if (!error) {
+		const isActive = this.activeOrder?.id === order.id;
+		if (isActive && !error) {
 			this.successMessage = 'Dokument został przesłany pomyślnie.';
 			this.selectedFile = null;
 			this.showUploadView = false;
+		} else if (isActive && this.modal.isModalOpen('docsModal')) {
+			this.errorMessage = error;
+		} else if (error) {
+			this.backgroundError = `${this.describe(order)}: ${error}`;
 		}
+	}
+
+	/** Documents without an order have no number, and the documents table does not show it either. */
+	private describe({ orderNumber, carrierDetails, orderDetails }: IOrder): string {
+		const route = [orderDetails?.loadPlace, orderDetails?.unloadPlace].filter(Boolean).join(' – ');
+		return ['Zlecenie', orderNumber, carrierDetails?.name, route].filter(Boolean).join(', ').replace(', ', ' ');
 	}
 
 	openInNewTab(): void {

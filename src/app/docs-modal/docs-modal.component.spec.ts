@@ -10,12 +10,14 @@ describe('DocsModalComponent', () => {
 	let uploaded$: Subject<{ url: string }>;
 	let actions$: Subject<Action>;
 	let dispatch: jasmine.Spy;
+	let isOpen: boolean;
 
 	beforeEach(() => {
+		isOpen = true;
 		uploaded$ = new Subject();
 		actions$ = new Subject();
 		dispatch = jasmine.createSpy('dispatch');
-		component = new DocsModalComponent({} as any, { dispatch } as any, { uploadDocument: () => uploaded$ } as any, actions$ as any);
+		component = new DocsModalComponent({ isModalOpen: () => isOpen } as any, { dispatch } as any, { uploadDocument: () => uploaded$ } as any, actions$ as any);
 		component.activeOrder = { id: '1', orderNumber: '1/GRU/2026' } as any;
 		component.selectedFile = new File([], 'a.pdf');
 		component.upload();
@@ -44,6 +46,24 @@ describe('DocsModalComponent', () => {
 		actions$.next(patchOrderSuccess(saved));
 		expect(component.successMessage).toBe('');
 		expect(component.isUploading).toBeFalse();
+	});
+
+	it('does not hide a failure in a closed modal, also for a document without an order number', () => {
+		isOpen = false;
+		component.activeOrder!.orderNumber = undefined;
+		component.activeOrder!.carrierDetails = { name: 'OMEGA' } as any;
+		uploaded$.error(new Error('offline'));
+		expect(component.backgroundError).toContain('Zlecenie OMEGA: Błąd');
+	});
+
+	it('recovers when the upload cannot even start', () => {
+		component.isUploading = false;
+		component.documentService.uploadDocument = () => {
+			throw new RangeError('Invalid time value');
+		};
+		component.upload();
+		expect(component.isUploading).toBeFalse();
+		expect(component.errorMessage).not.toBe('');
 	});
 
 	it('names the order whose upload failed after another one was opened', () => {
