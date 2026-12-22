@@ -79,10 +79,10 @@ export class CustomerEffects {
 	patchCustomer$ = createEffect(() =>
 		this.actions$.pipe(
 			ofType(patchCustomer),
-			mergeMap(({ customerId, changes, previous }) =>
+			mergeMap(({ customerId, changes }) =>
 				from(this.customerService.patchCustomer(customerId, changes)).pipe(
-					map(() => patchCustomerSuccess({ customerId })),
-					catchError((error) => of(patchCustomerFailure({ customerId, changes, previous, error: error.message })))
+					map(() => patchCustomerSuccess({ customerId, changes })),
+					catchError((error) => of(patchCustomerFailure({ customerId, changes, error: error.message })))
 				)
 			)
 		)

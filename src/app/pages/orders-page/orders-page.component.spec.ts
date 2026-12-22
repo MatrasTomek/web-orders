@@ -10,7 +10,7 @@ import { TableModule } from 'primeng/table';
 import { Subject } from 'rxjs';
 import { SharedModule } from 'src/app/shared/shared.module';
 import { TruncateTextModule } from 'src/app/shared/truncate-text/truncated-text.module';
-import { loadOrdersSuccess, patchOrder, patchOrderFailure } from 'src/app/store/actions/order.actions';
+import { loadOrdersSuccess, patchOrder } from 'src/app/store/actions/order.actions';
 import { loadSettingsSuccess } from 'src/app/store/actions/settings.actions';
 import { reducers } from 'src/app/store/reducers';
 import { OrdersPageComponent } from './orders-page.component';
@@ -78,21 +78,15 @@ describe('OrdersPageComponent', () => {
 		expect(text()).toContain('24t');
 	});
 
-	it('sends the changed field together with its previous value', () => {
+	it('sends the changed field in the stored format', () => {
 		const dispatch = spyOn(store, 'dispatch');
 		component.saveCell(component.ordersList[0], component.cols.find((col) => col.field === 'conditions.customerFreight')!, '1 500,5');
 		expect(dispatch).toHaveBeenCalledOnceWith(
 			patchOrder({
 				orderId: '0',
 				changes: { 'conditions.customerFreight': '1500.5' },
-				previous: { 'conditions.customerFreight': '1000' },
 			}) as any,
 		);
-	});
-
-	it('tells the user about a failed save', () => {
-		actions$.next(patchOrderFailure({ orderId: '0', changes: {}, previous: {}, error: 'denied' }));
-		expect(component.alertMsg).toContain('Nie udało się zapisać');
 	});
 
 	it('sorts freights as numbers', () => {

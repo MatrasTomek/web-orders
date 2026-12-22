@@ -11,8 +11,20 @@ export interface OrderFinance {
 	margin: number | null;
 }
 
-export function orderCurrency(order: IOrder): Currency {
-	return order.conditions?.isFrachtPln ? 'PLN' : 'EUR';
+// Before the currency switch was introduced, the currency was typed after the amount, e.g. `1500 PLN`.
+const TYPED_CURRENCY = /\s*(pln|zł|eur|euro|€)\.?\s*$/i;
+
+export function orderCurrency({ conditions }: IOrder): Currency {
+	if (typeof conditions?.isFrachtPln === 'boolean') {
+		return conditions.isFrachtPln ? 'PLN' : 'EUR';
+	}
+	const freights = [conditions?.customerFreight, conditions?.carrierFreight];
+	return freights.some((freight) => /(pln|zł)\.?\s*$/i.test(String(freight ?? ''))) ? 'PLN' : 'EUR';
+}
+
+/** Freight as a number; null when it is missing or incorrect. */
+export function freightAmount(raw: unknown): number | null {
+	return parseAmount(typeof raw === 'string' ? raw.replace(TYPED_CURRENCY, '') : raw);
 }
 
 /** margin = client freight - client freight * percent - carrier freight */
@@ -25,6 +37,6 @@ export function orderFinance(order: IOrder, percent: number | null): OrderFinanc
 }
 
 function amountInCents(raw: unknown): number | null {
-	const amount = parseAmount(raw);
+	const amount = freightAmount(raw);
 	return amount === null ? null : toCents(amount);
 }

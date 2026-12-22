@@ -18,13 +18,10 @@ export const deleteOrder = createAction('[Order] Delete Order', props<{ orderId:
 export const deleteOrderSuccess = createAction('[Order] Delete Order Success', props<{ orderId: string }>());
 export const deleteOrderFailure = createAction('[Order] Delete Order Failure', props<{ error: string }>());
 
-// Partial update of single fields (inline editing). Applied at once and rolled back to `previous` on failure.
-export const patchOrder = createAction(
-	'[Order] Patch Order',
-	props<{ orderId: string; changes: FieldChanges; previous: FieldChanges }>(),
-);
-export const patchOrderSuccess = createAction('[Order] Patch Order Success', props<{ orderId: string }>());
+// Partial update of single fields (inline editing). Shown at once and rolled back when saving fails.
+export const patchOrder = createAction('[Order] Patch Order', props<{ orderId: string; changes: FieldChanges }>());
+export const patchOrderSuccess = createAction('[Order] Patch Order Success', props<{ orderId: string; changes: FieldChanges }>());
 export const patchOrderFailure = createAction(
 	'[Order] Patch Order Failure',
-	props<{ orderId: string; changes: FieldChanges; previous: FieldChanges; error: string }>(),
+	props<{ orderId: string; changes: FieldChanges; error: string }>(),
 );

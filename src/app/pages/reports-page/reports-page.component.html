@@ -38,12 +38,15 @@
 			class="filters__print"
 			icon="pi pi-print"
 			label="Drukuj / PDF"
-			[disabled]="!report?.currencies?.length"
+			[disabled]="!report?.currencies?.length || (marginPercent === null && !percentFailed)"
 			(click)="print()"
 		></button>
 	</div>
 
 	<p *ngIf="!range" class="form-warning">Podaj poprawny zakres dat: data „od” nie może być późniejsza niż „do”.</p>
+
+	<p *ngIf="ordersFailed" class="form-warning">Nie udało się wczytać zleceń. Odśwież stronę.</p>
+	<p *ngIf="percentFailed" class="form-warning">Nie udało się wczytać procentu z ustawień, dlatego zysk nie jest liczony.</p>
 
 	<ng-container *ngIf="range && report">
 		<h3 class="period" aria-live="polite">
@@ -52,16 +55,16 @@
 
 		<p *ngIf="report.undated" class="form-warning">Zlecenia bez daty, nieujęte w żadnym okresie: {{ report.undated }}</p>
 		<p *ngIf="loading">Wczytywanie zleceń…</p>
-		<p *ngIf="!loading && !report.currencies.length">Brak zleceń w tym okresie.</p>
+		<p *ngIf="!loading && !ordersFailed && !report.currencies.length">Brak zleceń w tym okresie.</p>
 
-		<p-table *ngIf="report.currencies.length" [value]="report.currencies" styleClass="summary">
+		<p-table *ngIf="report.currencies.length" [value]="report.currencies" styleClass="summary" responsiveLayout="stack" breakpoint="1020px">
 			<ng-template pTemplate="header">
 				<tr>
 					<th>Waluta</th>
 					<th class="number">Liczba zleceń</th>
 					<th class="number">Przychód</th>
 					<th class="number">
-						Potrącenie <ng-container *ngIf="marginPercent !== null">({{ marginPercent | number }}%)</ng-container>
+						Potrącenie <ng-container *ngIf="marginPercent !== null">({{ formatPercent(marginPercent) }})</ng-container>
 					</th>
 					<th class="number">Koszty przewoźników</th>
 					<th class="number">Zysk</th>
@@ -70,13 +73,27 @@
 			<ng-template pTemplate="body" let-total>
 				<tr>
 					<td>
+						<span class="p-column-title">Waluta</span>
 						<strong>{{ total.currency }}</strong>
 					</td>
-					<td class="number">{{ total.rows.length }}</td>
-					<td class="number">{{ formatCents(total.revenue) }}</td>
-					<td class="number">{{ formatCents(total.deduction) }}</td>
-					<td class="number">{{ formatCents(total.cost) }}</td>
 					<td class="number">
+						<span class="p-column-title">Liczba zleceń</span>
+						{{ total.rows.length }}
+					</td>
+					<td class="number">
+						<span class="p-column-title">Przychód</span>
+						{{ formatCents(total.revenue) }}
+					</td>
+					<td class="number">
+						<span class="p-column-title">Potrącenie</span>
+						{{ formatCents(total.deduction) }}
+					</td>
+					<td class="number">
+						<span class="p-column-title">Koszty przewoźników</span>
+						{{ formatCents(total.cost) }}
+					</td>
+					<td class="number">
+						<span class="p-column-title">Zysk</span>
 						<strong>{{ formatCents(total.margin) }}</strong>
 					</td>
 				</tr>
@@ -117,4 +134,6 @@
 		</section>
 	</ng-container>
 </div>
-<app-alert *ngIf="alertMsg" color="warning">{{ alertMsg }}</app-alert>
+<app-alert *ngIf="printBlocked" color="warning">
+	Przeglądarka zablokowała okno wydruku. Zezwól na wyskakujące okna i spróbuj ponownie.
+</app-alert>

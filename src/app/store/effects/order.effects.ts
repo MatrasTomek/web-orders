@@ -80,10 +80,10 @@ export class OrderEffects {
 	patchOrder$ = createEffect(() =>
 		this.actions$.pipe(
 			ofType(patchOrder),
-			mergeMap(({ orderId, changes, previous }) =>
+			mergeMap(({ orderId, changes }) =>
 				from(this.orderService.patchOrder(orderId, changes)).pipe(
-					map(() => patchOrderSuccess({ orderId })),
-					catchError((error) => of(patchOrderFailure({ orderId, changes, previous, error: error.message })))
+					map(() => patchOrderSuccess({ orderId, changes })),
+					catchError((error) => of(patchOrderFailure({ orderId, changes, error: error.message })))
 				)
 			)
 		)

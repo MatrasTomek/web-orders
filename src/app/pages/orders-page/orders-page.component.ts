@@ -3,17 +3,17 @@ import { Router } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { Table } from 'primeng/table';
-import { merge, Observable, Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, takeUntil } from 'rxjs';
 import { IOrder, isStandaloneDocumentOrder } from 'src/app/models/order.model';
 import { ModalService } from 'src/app/services/modal.service';
 import { CellOption } from 'src/app/shared/editable-cell/editable-cell.component';
-import { deleteOrder, loadOrders, patchOrder, patchOrderFailure } from 'src/app/store/actions/order.actions';
+import { deleteOrder, loadOrders, patchOrder } from 'src/app/store/actions/order.actions';
 import { loadSettings, loadSettingsFailure } from 'src/app/store/actions/settings.actions';
 import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
 import { selectMarginPercent } from 'src/app/store/selectors/settings.selectors';
-import { formatCents, parseAmount, toCents } from 'src/app/utils/money';
-import { getPath, pickPaths } from 'src/app/utils/object-path';
-import { orderCurrency, orderFinance } from 'src/app/utils/order-finance';
+import { formatCents, formatPercent, toCents } from 'src/app/utils/money';
+import { getPath } from 'src/app/utils/object-path';
+import { freightAmount, orderCurrency, orderFinance } from 'src/app/utils/order-finance';
 import { syncRows } from 'src/app/utils/sync-rows';
 import { cellType, changesFor, editorValue, OrderColumn, ORDER_COLUMNS } from './order-columns';
 
@@ -46,9 +46,9 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 
 	readonly currencyOptions: CellOption[] = ['PLN', 'EUR'].map((value) => ({ value, label: value }));
 	readonly cellType = cellType;
+	readonly formatPercent = formatPercent;
 	readonly editorValue = editorValue;
 
-	private alertTimer?: ReturnType<typeof setTimeout>;
 	private destroy$ = new Subject<void>();
 
 	ngOnInit() {
@@ -68,18 +68,9 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 			.pipe(takeUntil(this.destroy$))
 			.subscribe((percent) => (this.marginPercent = percent));
 
-		merge(
-			this.actions$.pipe(ofType(patchOrderFailure)),
-			this.actions$.pipe(ofType(loadSettingsFailure)),
-		)
-			.pipe(takeUntil(this.destroy$))
-			.subscribe(({ type }) =>
-				this.showAlert(
-					type === patchOrderFailure.type
-						? 'Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.'
-						: 'Nie udało się wczytać procentu z ustawień, dlatego zysk nie jest liczony.',
-				),
-			);
+		this.actions$
+			.pipe(ofType(loadSettingsFailure), takeUntil(this.destroy$))
+			.subscribe(() => (this.alertMsg = 'Nie udało się wczytać procentu z ustawień, dlatego zysk nie jest liczony.'));
 
 		this.store.dispatch(loadSettings());
 
@@ -88,19 +79,21 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 	}
 
 	ngOnDestroy() {
-		clearTimeout(this.alertTimer);
 		this.destroy$.next();
 		this.destroy$.complete();
 	}
 
 	saveCell(order: IOrder, column: OrderColumn, value: string) {
-		const changes = changesFor(order, column, value);
-		this.store.dispatch(patchOrder({ orderId: order.id!, changes, previous: pickPaths(order, Object.keys(changes)) }));
+		this.store.dispatch(patchOrder({ orderId: order.id!, changes: changesFor(order, column, value) }));
+	}
+
+	trackById(_: number, order: IOrder) {
+		return order.id;
 	}
 
 	formatFreight(order: IOrder, field: string): string {
 		const raw = getPath(order, field);
-		const amount = parseAmount(raw);
+		const amount = freightAmount(raw);
 		return amount === null ? raw || '—' : this.withCurrency(toCents(amount), order);
 	}
 
@@ -114,12 +107,6 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 
 	currency(order: IOrder): string {
 		return orderCurrency(order);
-	}
-
-	private showAlert(message: string) {
-		this.alertMsg = message;
-		clearTimeout(this.alertTimer);
-		this.alertTimer = setTimeout(() => (this.alertMsg = ''), 6000);
 	}
 
 	openAddModal($event: Event) {
@@ -400,7 +387,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 			});
 		} else if (field === 'margin' || field === 'conditions.customerFreight' || field === 'conditions.carrierFreight') {
 			// Freights are stored as text, so they have to be compared as numbers. Missing ones count as the lowest.
-			const amount = (item: IOrder) => (field === 'margin' ? this.margin(item) : parseAmount(getPath(item, field))) ?? -Number.MAX_VALUE;
+			const amount = (item: IOrder) => (field === 'margin' ? this.margin(item) : freightAmount(getPath(item, field))) ?? -Number.MAX_VALUE;
 			return data.sort((a: IOrder, b: IOrder) => order * (amount(a) - amount(b)));
 		} else {
 			return data.sort((a: any, b: any) => {

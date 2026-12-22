@@ -18,13 +18,10 @@ export const deleteCustomer = createAction('[Customer] Delete Customer', props<{
 export const deleteCustomerSuccess = createAction('[Customer] Delete Customer Success', props<{ customerId: string }>());
 export const deleteCustomerFailure = createAction('[Customer] Delete Customer Failure', props<{ error: string }>());
 
-// Partial update of single fields (inline editing). Applied at once and rolled back to `previous` on failure.
-export const patchCustomer = createAction(
-	'[Customer] Patch Customer',
-	props<{ customerId: string; changes: FieldChanges; previous: FieldChanges }>(),
-);
-export const patchCustomerSuccess = createAction('[Customer] Patch Customer Success', props<{ customerId: string }>());
+// Partial update of single fields (inline editing). Shown at once and rolled back when saving fails.
+export const patchCustomer = createAction('[Customer] Patch Customer', props<{ customerId: string; changes: FieldChanges }>());
+export const patchCustomerSuccess = createAction('[Customer] Patch Customer Success', props<{ customerId: string; changes: FieldChanges }>());
 export const patchCustomerFailure = createAction(
 	'[Customer] Patch Customer Failure',
-	props<{ customerId: string; changes: FieldChanges; previous: FieldChanges; error: string }>(),
+	props<{ customerId: string; changes: FieldChanges; error: string }>(),
 );

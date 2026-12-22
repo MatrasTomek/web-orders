@@ -4,12 +4,13 @@ import { Store } from '@ngrx/store';
 import { combineLatest, Subject, takeUntil } from 'rxjs';
 import { IOrder } from 'src/app/models/order.model';
 import { PrintService } from 'src/app/services/print.service';
-import { loadOrders } from 'src/app/store/actions/order.actions';
+import { loadOrders, loadOrdersFailure } from 'src/app/store/actions/order.actions';
 import { loadSettings, loadSettingsFailure } from 'src/app/store/actions/settings.actions';
 import { selectAllOrders, selectOrdersLoading } from 'src/app/store/selectors/order.selectors';
 import { selectMarginPercent } from 'src/app/store/selectors/settings.selectors';
 import { fromDateInputValue, toDateInputValue } from 'src/app/utils/date';
-import { formatCents } from 'src/app/utils/money';
+import { dateValidator } from 'src/app/utils/cell-validators';
+import { formatCents, formatPercent } from 'src/app/utils/money';
 import { buildOrderReport, OrderReport, ReportDateField } from 'src/app/utils/order-report';
 import {
 	customRange,
@@ -33,6 +34,7 @@ export class ReportsPageComponent implements OnInit, OnDestroy {
 	readonly periodOptions = PERIOD_OPTIONS;
 	readonly formatCents = formatCents;
 	readonly formatDate = formatDate;
+	readonly formatPercent = formatPercent;
 	readonly rangeLabel = rangeLabel;
 
 	kind: PeriodKind = 'month';
@@ -48,7 +50,9 @@ export class ReportsPageComponent implements OnInit, OnDestroy {
 	report: OrderReport | null = null;
 	marginPercent: number | null = null;
 	loading = false;
-	alertMsg = '';
+	ordersFailed = false;
+	percentFailed = false;
+	printBlocked = false;
 
 	private orders: IOrder[] = [];
 	private destroy$ = new Subject<void>();
@@ -78,8 +82,14 @@ export class ReportsPageComponent implements OnInit, OnDestroy {
 			});
 
 		this.actions$
-			.pipe(ofType(loadSettingsFailure), takeUntil(this.destroy$))
-			.subscribe(() => (this.alertMsg = 'Nie udało się wczytać procentu z ustawień, dlatego zysk nie jest liczony.'));
+			.pipe(ofType(loadSettingsFailure, loadOrdersFailure), takeUntil(this.destroy$))
+			.subscribe(({ type }) => {
+				if (type === loadOrdersFailure.type) {
+					this.ordersFailed = true;
+				} else {
+					this.percentFailed = true;
+				}
+			});
 
 		this.store.dispatch(loadOrders());
 		this.store.dispatch(loadSettings());
@@ -103,8 +113,8 @@ export class ReportsPageComponent implements OnInit, OnDestroy {
 	}
 
 	setAnchor(value: string) {
-		// The field is empty while a date is being typed.
-		if (value) {
+		// While a year is being typed, the browser reports dates such as 0002-12-22. Reacting would overwrite the field.
+		if (!dateValidator(value)) {
 			this.anchor = new Date(fromDateInputValue(value));
 			this.refresh();
 		}
@@ -126,7 +136,7 @@ export class ReportsPageComponent implements OnInit, OnDestroy {
 		if (!this.range || !this.report) {
 			return;
 		}
-		const opened = this.printService.print(
+		this.printBlocked = !this.printService.print(
 			buildReportHtml({
 				label: this.label,
 				range: this.range,
@@ -136,7 +146,6 @@ export class ReportsPageComponent implements OnInit, OnDestroy {
 				printedAt: new Date(),
 			}),
 		);
-		this.alertMsg = opened ? '' : 'Przeglądarka zablokowała okno wydruku. Zezwól na wyskakujące okna i spróbuj ponownie.';
 	}
 
 	private currentRange(): DateRange | null {

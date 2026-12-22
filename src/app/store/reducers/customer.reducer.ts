@@ -1,5 +1,5 @@
 import { createReducer, on } from '@ngrx/store';
-import { applyChanges, revertChanges } from '../../utils/object-path';
+import { finishWrite, mergeSaved, PendingWrites, Records, startWrite } from '../../utils/pending-writes';
 import {
 	loadCustomers,
 	loadCustomersSuccess,
@@ -14,21 +14,28 @@ import {
 	deleteCustomerSuccess,
 	deleteCustomerFailure,
 	patchCustomer,
+	patchCustomerSuccess,
 	patchCustomerFailure,
 } from '../actions/customer.actions';
 import ICustomer from '../../models/customer.model';
 
 export interface CustomerState {
 	customers: ICustomer[];
+	pending: PendingWrites;
 	error: string | null;
 	loading: boolean;
 }
 
 export const initialState: CustomerState = {
 	customers: [],
+	pending: {},
 	error: null,
 	loading: false,
 };
+
+const records = ({ customers, pending }: CustomerState): Records<ICustomer> => ({ items: customers, pending });
+
+const withRecords = (state: CustomerState, { items, pending }: Records<ICustomer>): CustomerState => ({ ...state, customers: items, pending });
 
 export const customerReducer = createReducer(
 	initialState,
@@ -44,8 +51,7 @@ export const customerReducer = createReducer(
 	on(addCustomerFailure, (state, { error }) => ({ ...state, error, loading: false })),
 	on(editCustomer, (state) => ({ ...state, loading: true })),
 	on(editCustomerSuccess, (state, { customer }) => ({
-		...state,
-		customers: state.customers.map((c) => (c.id === customer.id ? customer : c)),
+		...withRecords(state, mergeSaved(records(state), customer.id!, customer)),
 		loading: false,
 	})),
 	on(editCustomerFailure, (state, { error }) => ({ ...state, error, loading: false })),
@@ -56,13 +62,10 @@ export const customerReducer = createReducer(
 		loading: false,
 	})),
 	on(deleteCustomerFailure, (state, { error }) => ({ ...state, error, loading: false })),
-	on(patchCustomer, (state, { customerId, changes }) => ({
-		...state,
-		customers: state.customers.map((item) => (item.id === customerId ? applyChanges(item, changes) : item)),
-	})),
-	on(patchCustomerFailure, (state, { customerId, changes, previous, error }) => ({
-		...state,
-		customers: state.customers.map((item) => (item.id === customerId ? revertChanges(item, changes, previous) : item)),
+	on(patchCustomer, (state, { customerId, changes }) => withRecords(state, startWrite(records(state), customerId, changes))),
+	on(patchCustomerSuccess, (state, { customerId, changes }) => withRecords(state, finishWrite(records(state), customerId, changes, true))),
+	on(patchCustomerFailure, (state, { customerId, changes, error }) => ({
+		...withRecords(state, finishWrite(records(state), customerId, changes, false)),
 		error,
 	}))
 );

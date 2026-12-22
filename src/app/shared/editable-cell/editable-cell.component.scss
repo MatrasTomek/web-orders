@@ -1,5 +1,10 @@
 @import 'mixins';
 
+:host {
+	display: block;
+	position: relative;
+}
+
 .cell-view {
 	// An empty value still needs an area to click.
 	min-height: 1.75rem;
@@ -16,6 +21,15 @@
 		outline: none;
 	}
 
+	// Still takes up its place, so that opening and closing the editor does not move the table under the cursor.
+	&--editing {
+		visibility: hidden;
+	}
+
+	&--multiline {
+		white-space: pre-line;
+	}
+
 	// Visible to screen readers only.
 	&__hint {
 		position: absolute;
@@ -27,9 +41,17 @@
 	}
 }
 
+.cell-overlay {
+	position: absolute;
+	z-index: 1;
+	top: -0.15rem;
+	left: -0.35rem;
+	width: calc(100% + 0.7rem);
+	min-width: 8rem;
+}
+
 .cell-editor {
 	width: 100%;
-	min-width: 8rem;
 	padding: 0.35rem;
 	font: inherit;
 	color: $contentColor;
@@ -37,6 +59,10 @@
 	border: 1px solid $hoverLinkColor;
 	border-radius: $primeBorderRadius;
 	color-scheme: dark;
+
+	&--multiline {
+		min-width: 16rem;
+	}
 
 	&[aria-invalid='true'] {
 		border-color: $warningLite;

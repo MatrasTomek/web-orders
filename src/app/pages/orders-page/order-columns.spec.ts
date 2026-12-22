@@ -14,6 +14,15 @@ describe('order columns', () => {
 		});
 	});
 
+	it('keeps the currency of an old order when its amount is replaced', () => {
+		const old = { conditions: { customerFreight: '1500 PLN' } } as IOrder;
+		expect(editorValue(old, column('conditions.customerFreight'))).toBe('1500');
+		expect(changesFor(old, column('conditions.customerFreight'), '1600')).toEqual({
+			'conditions.customerFreight': '1600',
+			'conditions.isFrachtPln': true,
+		});
+	});
+
 	it('turns a requirement on with its text and off without it', () => {
 		const adr = column('conditions.adrDetails');
 		expect(changesFor(order, adr, 'klasa 3')).toEqual({ 'conditions.adrDetails': 'klasa 3', 'conditions.isAdr': true });

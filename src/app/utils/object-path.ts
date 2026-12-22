@@ -16,12 +16,14 @@ export function applyChanges<T>(obj: T, changes: FieldChanges): T {
 	return Object.entries(changes).reduce((result, [path, value]) => setPath(result, path, value), obj);
 }
 
-/** Undoes `changes`, leaving alone every field that has been changed again in the meantime. */
-export function revertChanges<T>(obj: T, changes: FieldChanges, previous: FieldChanges): T {
-	const untouched = Object.keys(changes).filter((path) => getPath(obj, path) === changes[path]);
-	return untouched.reduce((result, path) => setPath(result, path, previous[path]), obj);
-}
-
-export function pickPaths(obj: unknown, paths: string[]): FieldChanges {
-	return Object.fromEntries(paths.map((path) => [path, getPath(obj, path)]));
+/** Returns a copy of `obj` without the field at `path`. */
+export function removePath<T>(obj: T, path: string): T {
+	const [key, ...rest] = path.split('.');
+	const copy = { ...obj } as Record<string, unknown>;
+	if (!rest.length) {
+		delete copy[key];
+	} else if (copy[key] != null) {
+		copy[key] = removePath(copy[key], rest.join('.'));
+	}
+	return copy as T;
 }

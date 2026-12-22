@@ -42,6 +42,7 @@
 			#customersTb
 			[value]="customersList"
 			dataKey="id"
+			[rowTrackBy]="trackById"
 			[rows]="10"
 			[showCurrentPageReport]="true"
 			[rowsPerPageOptions]="[10, 25, 50]"
@@ -131,4 +132,3 @@
 	[confirmationMessage]="confirmationMessage"
 	confirmationAcceptLabel="Usuń"
 ></app-confirmation-modal>
-<app-alert *ngIf="alertMsg" color="warning">{{ alertMsg }}</app-alert>

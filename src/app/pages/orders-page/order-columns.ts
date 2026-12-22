@@ -3,10 +3,10 @@ import { CellType, CellValidator } from 'src/app/shared/editable-cell/editable-c
 import { fromDateInputValue, toDateInputValue } from 'src/app/utils/date';
 import { parseAmount, toCents } from 'src/app/utils/money';
 import { FieldChanges, getPath } from 'src/app/utils/object-path';
-import { orderCurrency } from 'src/app/utils/order-finance';
+import { freightAmount, orderCurrency } from 'src/app/utils/order-finance';
 import { amountValidator, dateValidator, integerValidator, requiredValidator } from 'src/app/utils/cell-validators';
 
-export type OrderColumnKind = 'text' | 'name' | 'date' | 'amount' | 'integer' | 'currency' | 'margin';
+export type OrderColumnKind = 'text' | 'multiline' | 'name' | 'date' | 'amount' | 'integer' | 'currency' | 'margin';
 
 export interface OrderColumn {
 	field: string;
@@ -58,7 +58,7 @@ const COLUMNS: Omit<OrderColumn, 'validator'>[] = [
 	{ field: 'conditions.carrierFreight', header: 'Fracht przewoźnika', kind: 'amount', selected: true, width: '12rem' },
 	{ field: 'conditions.carrierTerm', header: 'Termin przewoźnika', kind: 'integer' },
 	{ field: 'margin', header: 'Zysk', kind: 'margin', selected: true, width: '10rem', hidden: true, readonly: true },
-	{ field: 'conditions.description', header: 'Dodatkowy opis', kind: 'text' },
+	{ field: 'conditions.description', header: 'Dodatkowy opis', kind: 'multiline' },
 ];
 
 export const ORDER_COLUMNS: OrderColumn[] = COLUMNS.map((column) => ({ ...column, validator: validatorFor(column) }));
@@ -78,6 +78,7 @@ function validatorFor({ kind, required }: Omit<OrderColumn, 'validator'>): CellV
 
 export function cellType({ kind }: OrderColumn): CellType {
 	switch (kind) {
+		case 'multiline':
 		case 'date':
 		case 'amount':
 		case 'integer':
@@ -97,6 +98,10 @@ export function editorValue(order: IOrder, { field, kind }: OrderColumn): string
 			return orderCurrency(order);
 		case 'date':
 			return toDateInputValue(value);
+		case 'amount': {
+			const amount = freightAmount(value);
+			return amount === null ? String(value ?? '') : String(amount).replace('.', ',');
+		}
 		default:
 			return String(value ?? '');
 	}
@@ -111,7 +116,11 @@ export function changesFor(order: IOrder, { field, kind, flag }: OrderColumn, va
 			return { [field]: fromDateInputValue(value, getPath(order, field)) };
 		case 'amount':
 			// Freights are stored as text with a decimal dot, as the order form saves them.
-			return { [field]: String(toCents(parseAmount(value)!) / 100) };
+			// Old orders have the currency only in the text being replaced, so it is saved as well.
+			return {
+				[field]: String(toCents(parseAmount(value)!) / 100),
+				...(order.conditions.isFrachtPln == null && { 'conditions.isFrachtPln': orderCurrency(order) === 'PLN' }),
+			};
 		default:
 			return flag ? { [field]: value, [flag]: value !== '' } : { [field]: value };
 	}

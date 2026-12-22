@@ -1,5 +1,5 @@
 import { escapeHtml } from 'src/app/services/print.service';
-import { formatCents } from 'src/app/utils/money';
+import { formatCents, formatPercent } from 'src/app/utils/money';
 import { CurrencyReport, OrderReport, ReportDateField } from 'src/app/utils/order-report';
 import { DateRange, formatDate, rangeLabel } from 'src/app/utils/report-period';
 
@@ -14,7 +14,9 @@ export interface ReportPrintData {
 
 export function buildReportHtml({ label, range, dateField, percent, report, printedAt }: ReportPrintData): string {
 	const dateName = dateField === 'loadDate' ? 'załadunku' : 'rozładunku';
-	const deduction = percent === null ? 'Potrącenie' : `Potrącenie (${percent.toLocaleString('pl-PL')}%)`;
+	const deduction = percent === null ? 'Potrącenie' : `Potrącenie (${formatPercent(percent)})`;
+	const noPercent =
+		percent === null ? '<p class="note">Nie udało się wczytać procentu z ustawień, dlatego zysk nie jest policzony.</p>' : '';
 	const undated = report.undated ? `<p class="note">Zlecenia bez daty, nieujęte w żadnym okresie: ${report.undated}</p>` : '';
 
 	return `<!doctype html>
@@ -52,6 +54,7 @@ export function buildReportHtml({ label, range, dateField, percent, report, prin
 		</div>
 		<h1>Zestawienie zleceń</h1>
 		<div class="period"><strong>${escapeHtml(label)}</strong><br />${rangeLabel(range)}, według daty ${dateName}</div>
+		${noPercent}
 		${undated}
 		<h2>Podsumowanie</h2>
 		<table>

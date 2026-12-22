@@ -47,9 +47,38 @@ describe('EditableCellComponent', () => {
 
 	it('saves when focus leaves the editor', () => {
 		edit('Praga');
-		editor().dispatchEvent(new Event('blur'));
+		editor().blur();
 		expect(saved).toEqual(['Praga']);
 		expect(editor()).toBeNull();
+	});
+
+	it('keeps the text when the user switches to another window', () => {
+		edit('Pra');
+		editor().dispatchEvent(new Event('blur'));
+		expect(saved).toEqual([]);
+		expect(editor().value).toBe('Pra');
+	});
+
+	it('lets the user leave an incorrect value that they have not touched', () => {
+		component.validator = () => 'Błąd';
+		query('.cell-view').click();
+		editor().blur();
+		expect(editor()).toBeNull();
+		expect(saved).toEqual([]);
+	});
+
+	it('keeps line breaks of multiline text', () => {
+		fixture.componentRef.setInput('type', 'multiline');
+		fixture.componentRef.setInput('value', 'a\r\nb');
+		fixture.detectChanges();
+		query('.cell-view').click();
+		press(editor(), 'Enter', { shiftKey: true });
+		expect(editor()).toBeTruthy();
+		press(editor(), 'Enter');
+		expect(saved).toEqual([]);
+		edit('a\nc');
+		press(editor(), 'Enter');
+		expect(saved).toEqual(['a\nc']);
 	});
 
 	it('discards the text on Escape', () => {

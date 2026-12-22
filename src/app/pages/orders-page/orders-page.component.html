@@ -37,6 +37,7 @@
 			#ordersTb
 			[value]="ordersList"
 			dataKey="id"
+			[rowTrackBy]="trackById"
 			[rows]="10"
 			[showCurrentPageReport]="true"
 			[rowsPerPageOptions]="[10, 25, 50]"
@@ -67,7 +68,7 @@
 						[style.min-width]="col.width ? col.width : '14rem'"
 					>
 						{{ col.header }}
-						<ng-container *ngIf="col.kind === 'margin' && marginPercent">(−{{ marginPercent | number }}%)</ng-container>
+						<ng-container *ngIf="col.kind === 'margin' && marginPercent">(−{{ formatPercent(marginPercent) }})</ng-container>
 						<p-sortIcon [field]="col.field"></p-sortIcon>
 					</th>
 				</tr>

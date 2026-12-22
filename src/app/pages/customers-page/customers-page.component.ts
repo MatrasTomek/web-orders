@@ -1,9 +1,8 @@
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Validators } from '@angular/forms';
-import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { selectAllCustomers } from 'src/app/store/selectors/customer.selectors';
-import { deleteCustomer, loadCustomers, patchCustomer, patchCustomerFailure } from '../../store/actions/customer.actions';
+import { deleteCustomer, loadCustomers, patchCustomer } from '../../store/actions/customer.actions';
 import { Observable, Subject, takeUntil } from 'rxjs';
 import { ModalService } from 'src/app/services/modal.service';
 import { Table } from 'primeng/table';
@@ -26,7 +25,7 @@ interface CustomerColumn {
 export class CustomersPageComponent implements OnInit, OnDestroy {
 	@ViewChild('customersTb') customersTable!: Table;
 
-	constructor(public modal: ModalService, private store: Store, private actions$: Actions) {}
+	constructor(public modal: ModalService, private store: Store) {}
 
 	customers$: Observable<ICustomer[]> = this.store.select(selectAllCustomers);
 	customersList: ICustomer[] = [];
@@ -34,7 +33,6 @@ export class CustomersPageComponent implements OnInit, OnDestroy {
 	customerId: string | undefined = undefined;
 	confirmationMessage: string = '';
 	cardSearchTerm: string = '';
-	alertMsg: string = '';
 
 	// The same rules as in the customer form.
 	readonly columns: CustomerColumn[] = [
@@ -45,7 +43,6 @@ export class CustomersPageComponent implements OnInit, OnDestroy {
 		{ field: 'phone', header: 'Telefon', validator: formValidator('Minimum 9 znaków', Validators.minLength(9)) },
 	];
 
-	private alertTimer?: ReturnType<typeof setTimeout>;
 	private destroy$ = new Subject<void>();
 
 	ngOnInit() {
@@ -56,24 +53,19 @@ export class CustomersPageComponent implements OnInit, OnDestroy {
 				this.customersList = syncRows(this.customersList, customers);
 			}
 		});
-
-		this.actions$.pipe(ofType(patchCustomerFailure), takeUntil(this.destroy$)).subscribe(() => {
-			this.alertMsg = 'Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.';
-			clearTimeout(this.alertTimer);
-			this.alertTimer = setTimeout(() => (this.alertMsg = ''), 6000);
-		});
 	}
 
 	ngOnDestroy() {
-		clearTimeout(this.alertTimer);
 		this.destroy$.next();
 		this.destroy$.complete();
 	}
 
 	saveCell(customer: ICustomer, { field }: CustomerColumn, value: string) {
-		this.store.dispatch(
-			patchCustomer({ customerId: customer.id!, changes: { [field]: value }, previous: { [field]: customer[field] } }),
-		);
+		this.store.dispatch(patchCustomer({ customerId: customer.id!, changes: { [field]: value } }));
+	}
+
+	trackById(_: number, customer: ICustomer) {
+		return customer.id;
 	}
 
 	// Wyszukiwarka dla widoku kart (układ 1) — filtr po stronie klienta.
@@ -109,7 +101,8 @@ export class CustomersPageComponent implements OnInit, OnDestroy {
 
 	editCustomer($event: Event, customer: ICustomer) {
 		$event.preventDefault();
-		this.activeCustomer = customer;
+		// Rows are updated in place; a copy makes the modal notice values edited in the table since it was last opened.
+		this.activeCustomer = { ...customer };
 		this.modal.toggleModal('editCustomer');
 	}
 

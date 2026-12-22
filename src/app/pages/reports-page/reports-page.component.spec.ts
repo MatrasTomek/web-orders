@@ -4,6 +4,7 @@ import { Actions } from '@ngrx/effects';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { PrintService } from 'src/app/services/print.service';
+import { loadOrdersFailure } from 'src/app/store/actions/order.actions';
 import { periodRange } from 'src/app/utils/report-period';
 import { buildOrderReport } from 'src/app/utils/order-report';
 import { ReportsPageComponent } from './reports-page.component';
@@ -68,7 +69,19 @@ describe('ReportsPageComponent', () => {
 	it('tells the user when the print window is blocked', () => {
 		print.and.returnValue(false);
 		component.print();
-		expect(component.alertMsg).toContain('zablokowała');
+		expect(component.printBlocked).toBeTrue();
+	});
+
+	it('ignores a year that is still being typed', () => {
+		['0002-12-22', '0202-12-22', ''].forEach((value) => component.setAnchor(value));
+		expect(component.label).toBe('grudzień 2026');
+		component.setAnchor('2025-03-05');
+		expect(component.label).toBe('marzec 2025');
+	});
+
+	it('tells a failed load from an empty period', () => {
+		(TestBed.inject(Actions) as unknown as Subject<Action>).next(loadOrdersFailure({ error: 'denied' }));
+		expect(component.ordersFailed).toBeTrue();
 	});
 
 	it('reloads data when opened', () => {
@@ -99,6 +112,15 @@ describe('buildReportHtml', () => {
 		expect(content.body.textContent).toContain('Razem PLN');
 		expect(content.body.textContent).toContain('Razem EUR');
 		expect(content.body.textContent).toContain('275,00');
+	});
+});
+
+describe('a report without the percent', () => {
+	it('explains the missing profit in the print', () => {
+		const range = periodRange('month', new Date(2026, 11, 1));
+		const report = buildOrderReport([order(new Date(2026, 11, 1), true)], range, 'loadDate', null);
+		const html = buildReportHtml({ label: '', range, dateField: 'loadDate', percent: null, report, printedAt: new Date() });
+		expect(html).toContain('zysk nie jest policzony');
 	});
 });
 

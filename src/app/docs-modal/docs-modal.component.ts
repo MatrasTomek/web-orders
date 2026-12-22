@@ -3,7 +3,7 @@ import { Store } from '@ngrx/store';
 import { IOrder, STANDALONE_CARRIER_NAME } from '../models/order.model';
 import { ModalService } from '../services/modal.service';
 import { DocumentService } from '../services/document.service';
-import { editOrder } from '../store/actions/order.actions';
+import { patchOrder } from '../store/actions/order.actions';
 
 @Component({
 	selector: 'app-docs-modal',
@@ -62,10 +62,7 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 		this.documentService.uploadDocument(this.selectedFile, carrierName, unloadDate).subscribe({
 			next: (response) => {
 				this.store.dispatch(
-					editOrder({
-						orderId: this.activeOrder!.id!,
-						order: { ...this.activeOrder!, documentUrl: response.url },
-					}),
+					patchOrder({ orderId: this.activeOrder!.id!, changes: { documentUrl: response.url } }),
 				);
 				this.successMessage = 'Dokument został przesłany pomyślnie.';
 				this.isUploading = false;

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
 
-export type CellType = 'text' | 'amount' | 'integer' | 'date' | 'select';
+export type CellType = 'text' | 'multiline' | 'amount' | 'integer' | 'date' | 'select';
 
 export interface CellOption {
 	value: string;
@@ -14,7 +14,8 @@ let nextId = 0;
 
 /**
  * Table cell edited in place. The projected content is the read view.
- * Click, Enter or F2 opens the editor; Enter, Tab or leaving the field saves; Esc cancels.
+ * Click, Enter, Space or F2 opens the editor; Enter, Tab or leaving the field saves; Esc cancels.
+ * In multiline text Shift+Enter starts a new line.
  */
 @Component({
 	selector: 'app-editable-cell',
@@ -34,11 +35,14 @@ export class EditableCellComponent {
 	@Output() save = new EventEmitter<string>();
 
 	@ViewChild('view') view?: ElementRef<HTMLElement>;
-	@ViewChild('editor') editor?: ElementRef<HTMLInputElement | HTMLSelectElement>;
+	@ViewChild('editor') editor?: ElementRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>;
 
 	readonly errorId = `editable-cell-error-${nextId++}`;
 	editing = false;
 	error: string | null = null;
+
+	/** Text the editor was opened with, as the browser normalised it. */
+	private initialText = '';
 
 	constructor(private cd: ChangeDetectorRef) {}
 
@@ -49,8 +53,9 @@ export class EditableCellComponent {
 		this.cd.detectChanges();
 		const element = this.editor!.nativeElement;
 		element.value = this.value;
+		this.initialText = element.value;
 		element.focus();
-		if (element instanceof HTMLInputElement) {
+		if (!(element instanceof HTMLSelectElement)) {
 			element.select();
 		}
 	}
@@ -60,12 +65,19 @@ export class EditableCellComponent {
 		if (event.isComposing) {
 			return;
 		}
-		if (event.key === 'Enter') {
+		if (event.key === 'Enter' && !(this.type === 'multiline' && event.shiftKey)) {
 			event.preventDefault();
 			this.commit(true);
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			this.close(true);
+		}
+	}
+
+	onEditorBlur() {
+		// When the user switches to another window, the editor stays the active element and typing can go on later.
+		if (document.activeElement !== this.editor?.nativeElement) {
+			this.commit();
 		}
 	}
 
@@ -76,13 +88,14 @@ export class EditableCellComponent {
 		}
 		const element = this.editor!.nativeElement;
 		const value = element.value.trim();
+		const unchanged = element.value === this.initialText;
 		// A half-typed date has an empty value, which must not be taken for clearing the field.
-		this.error = element.validity.badInput ? 'Niepełna data' : this.validator?.(value) ?? null;
+		this.error = element.validity.badInput ? 'Niepełna data' : unchanged ? null : this.validator?.(value) ?? null;
 		if (this.error) {
 			return;
 		}
 		this.close(refocus);
-		if (value !== this.value.trim()) {
+		if (!unchanged && value !== this.value.trim()) {
 			this.save.emit(value);
 		}
 	}

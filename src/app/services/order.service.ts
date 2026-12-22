@@ -13,8 +13,8 @@ export class OrderService {
 	}
 
 	public async getOrders() {
-		return new Promise<any>((resolve) => {
-			this.orderCollection.valueChanges({ idField: 'id' }).subscribe((orders) => resolve(orders));
+		return new Promise<any>((resolve, reject) => {
+			this.orderCollection.valueChanges({ idField: 'id' }).subscribe({ next: (orders) => resolve(orders), error: reject });
 		});
 	}
 

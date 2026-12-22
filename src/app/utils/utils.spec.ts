@@ -1,8 +1,8 @@
 import { IOrder } from '../models/order.model';
 import { fromDateInputValue, toDate, toDateInputValue } from './date';
-import { formatCents, parseAmount, toCents } from './money';
-import { applyChanges, getPath, revertChanges, setPath } from './object-path';
-import { orderFinance } from './order-finance';
+import { formatCents, formatPercent, parseAmount, parseDecimal, toCents } from './money';
+import { getPath, removePath, setPath } from './object-path';
+import { orderCurrency, orderFinance } from './order-finance';
 import { buildOrderReport } from './order-report';
 import { customRange, periodLabel, periodRange, rangeLabel, shiftAnchor } from './report-period';
 import { syncRows } from './sync-rows';
@@ -22,7 +22,12 @@ describe('money', () => {
 	});
 
 	it('returns null instead of guessing', () => {
-		['', ' ', 'abc', '12 EUR', '1,2,3', '1e3', null, undefined, NaN, {}].forEach((raw) => expect(parseAmount(raw)).toBeNull());
+		['', ' ', 'abc', '12 EUR', '1,2,3', '1e3', '1.200', '1,200', '12.000', '1,200.50', '12.34,5', null, undefined, NaN, {}].forEach((raw) => expect(parseAmount(raw)).toBeNull());
+	});
+
+	it('allows more decimals in a percent', () => {
+		expect(parseDecimal('2,125')).toBe(2.125);
+		expect(formatPercent(2.125)).toBe('2,125%');
 	});
 
 	it('rounds half cents up despite binary fractions', () => {
@@ -51,10 +56,10 @@ describe('object path', () => {
 		expect(getPath({}, 'x.y')).toBeUndefined();
 	});
 
-	it('reverts only fields not changed again', () => {
-		const changed = applyChanges(source, { 'a.b': 5, 'a.c': 6 });
-		const editedAgain = setPath(changed, 'a.b', 7);
-		expect(revertChanges(editedAgain, { 'a.b': 5, 'a.c': 6 }, { 'a.b': 1, 'a.c': 2 }).a).toEqual({ b: 7, c: 2 });
+	it('removes a nested field without mutating the source', () => {
+		expect(removePath(Object.freeze(source), 'a.b')).toEqual({ a: { c: 2 }, d: { e: 3 } } as any);
+		expect(removePath({} as any, 'x.y')).toEqual({});
+		expect(source.a.b).toBe(1);
 	});
 });
 
@@ -66,6 +71,14 @@ describe('orderFinance', () => {
 			cost: 70000,
 			margin: 25000,
 		});
+	});
+
+	it('reads old orders with the currency typed after the amount', () => {
+		const old = order({ customerFreight: '1500 PLN', carrierFreight: '1 200,50 zł' });
+		expect(orderCurrency(old)).toBe('PLN');
+		expect(orderFinance(old, 0).margin).toBe(29950);
+		expect(orderCurrency(order({ customerFreight: '900 EUR', carrierFreight: '800' }))).toBe('EUR');
+		expect(orderCurrency(order({ customerFreight: '1500 PLN', isFrachtPln: false }))).toBe('EUR');
 	});
 
 	it('gives no margin when any part is unknown, and a negative one for a loss', () => {

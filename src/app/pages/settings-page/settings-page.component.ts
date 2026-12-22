@@ -11,7 +11,7 @@ import {
 	saveSettingsSuccess,
 } from 'src/app/store/actions/settings.actions';
 import { selectSettingsSaving } from 'src/app/store/selectors/settings.selectors';
-import { parseAmount } from 'src/app/utils/money';
+import { parseDecimal } from 'src/app/utils/money';
 
 @Component({
 	selector: 'app-settings-page',
@@ -30,7 +30,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
 
 	/** Null when the text is not a percent between 0 and 100. */
 	get percent(): number | null {
-		const value = parseAmount(this.percentText);
+		const value = parseDecimal(this.percentText);
 		return value !== null && value >= 0 && value <= 100 ? value : null;
 	}
 
