@@ -7,7 +7,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ModalService } from 'src/app/services/modal.service';
 import { OrderService } from 'src/app/services/order.service';
 import { OrderNumberGeneratorService } from 'src/app/services/order-number-generator.service';
-import { Observable } from 'rxjs';
+import { filter, map, Observable, take } from 'rxjs';
+import { ObjectUtils } from 'primeng/utils';
 import { Store } from '@ngrx/store';
 import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
 import { addOrder, editOrder } from 'src/app/store/actions/order.actions';
@@ -26,6 +27,8 @@ export class AddOrderPageComponent implements OnInit {
 	activeIndex: number = 0;
 	orderEditData: any = {};
 	customers$: Observable<ICustomer[]> = this.store.select(selectAllCustomers);
+	clientOptions$: Observable<ICustomer[]> = this.customers$;
+	carrierOptions$: Observable<ICustomer[]> = this.customers$;
 	orders$: Observable<IOrder[]> = this.store.select(selectAllOrders);
 	selectedCustomer: ICustomer | null = null;
 	selectedCarrier: ICustomer | null = null;
@@ -226,8 +229,41 @@ export class AddOrderPageComponent implements OnInit {
 			description: conditions?.description || '',
 		});
 
+		if (!this.orderEditData.id) {
+			this.selectCurrentCustomers(clientDetails?.id, carrierDetails?.id);
+			return;
+		}
+
 		this.selectedCustomer = clientDetails;
 		this.selectedCarrier = carrierDetails;
+		this.clientOptions$ = this.optionsWith(clientDetails);
+		this.carrierOptions$ = this.optionsWith(carrierDetails);
+	}
+
+	/** A copy is a new order, so it takes today's customer data; a customer deleted since then has to be chosen again. */
+	private selectCurrentCustomers(clientId?: string, carrierId?: string): void {
+		this.customers$
+			.pipe(
+				filter((customers) => customers?.length > 0),
+				take(1),
+			)
+			.subscribe((customers) => {
+				const find = (id?: string) => customers.find((customer) => id && customer.id === id) ?? null;
+				this.selectedCustomer = find(clientId);
+				this.selectedCarrier = find(carrierId);
+			});
+	}
+
+	/**
+	 * An order keeps the customer data from the day it was made. The dropdown clears a value that is not among its options,
+	 * so without this an order whose customer was changed or deleted later would open without that customer.
+	 */
+	private optionsWith(saved?: ICustomer | null): Observable<ICustomer[]> {
+		return this.customers$.pipe(
+			map((customers) =>
+				!saved || customers.some((customer) => ObjectUtils.equals(customer, saved)) ? customers : [saved, ...customers],
+			),
+		);
 	}
 
 	getCustomer($event: any, kindOfCustomer: 'client' | 'carrier' | null) {

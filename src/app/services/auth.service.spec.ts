@@ -13,7 +13,7 @@ describe('AuthService', () => {
 		user$ = new Subject();
 		userDocument = jasmine.createSpy('get').and.returnValue(of({ data: () => ({}) }));
 		const db = { collection: () => ({ doc: () => ({ get: userDocument }) }) };
-		service = new AuthService({ user: user$, signOut: async () => user$.next(null) } as any, db as any);
+		service = new AuthService({ user: user$, signOut: async () => void setTimeout(() => user$.next(null)) } as any, db as any);
 		access = [];
 		service.access$.subscribe((value) => access.push(value));
 	});
@@ -30,6 +30,7 @@ describe('AuthService', () => {
 		await settle();
 		service.setDocsMode(true);
 		await service.logOut(new Event('click'));
+		await settle();
 		user$.next({ uid: '1' });
 		await settle();
 		expect(access).toEqual(['pending', 'full', 'docs', 'none', 'pending', 'full']);

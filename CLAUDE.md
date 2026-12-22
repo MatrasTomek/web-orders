@@ -33,7 +33,7 @@ When adding a feature that reads/writes Firestore, follow the existing pattern: 
 `DocumentService.uploadDocument()` POSTs a `FormData` file to `environment.phpUploadUrl` (the PHP script in `php/upload.php`, deployed at `zlecenia.developerweb.pl`). The PHP script validates type (PDF/JPG/PNG), saves to `uploads/`, and returns `{ url }`. That URL is stored on the order as `IOrder.documentUrl`. The Firestore order record only holds the URL string.
 
 ### Auth & "docs mode"
-Routing is in `src/app/app-routing.module.ts`. Some routes carry `data: { isAuth: true }` but **there is no route guard wired up** — auth gating is handled in components/nav via `AuthService.isAuthenticated$`. `docsMode$` is a separate flag: a limited "documents only" access mode (the `/docs` page + login) distinct from full authentication.
+Routing is in `src/app/app-routing.module.ts`. `AuthService.access$` is the single source of truth: `none`, `pending` (logged in, `users/{uid}` not read yet), `docs` (only the `/docs` page: a user with `docsOnly: true`, or anyone who logged in through the documents login) or `full`. `AuthGuard` lets in `full` only, `DocsModeGuard` keeps `docs` users off pages open to everybody else, and `AppComponent` picks the layout. This is UI gating only; the data must be protected by the Firestore rules.
 
 ### UI structure
 - Pages live in `src/app/pages/*` (start, orders, add-order, customers, docs, login, about) declared in `PagesModule`.

@@ -18,6 +18,8 @@
 	<app-login-page *ngIf="access === 'none' && !isDocsRoute()"></app-login-page>
 	<router-outlet *ngIf="showsPage(access)"></router-outlet>
 
+	<app-spinner *ngIf="access === 'pending'"></app-spinner>
+
 	<app-register-modal *ngIf="access !== 'docs' && !(auth.isAuthenticatesWithDelay$ | async)"></app-register-modal>
 </ng-container>
 

@@ -3,7 +3,9 @@ export function toDate(raw: any): Date | null {
 	if (raw === null || raw === undefined || raw === '') {
 		return null;
 	}
-	const date = typeof raw?.toDate === 'function' ? raw.toDate() : new Date(raw);
+	// A Timestamp that went through JSON, e.g. in the address of the order form, keeps only its fields.
+	const value = typeof raw.seconds === 'number' ? raw.seconds * 1000 + Math.floor((raw.nanoseconds ?? 0) / 1e6) : raw;
+	const date = typeof raw.toDate === 'function' ? raw.toDate() : new Date(value);
 	return Number.isNaN(date.getTime()) ? null : date;
 }
 

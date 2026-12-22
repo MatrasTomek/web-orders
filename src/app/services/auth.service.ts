@@ -3,7 +3,7 @@ import IUser from '../models/user.model';
 import { AngularFireAuth } from '@angular/fire/compat/auth';
 import { AngularFirestore, AngularFirestoreCollection } from '@angular/fire/compat/firestore';
 import { BehaviorSubject, combineLatest, from, Observable, of } from 'rxjs';
-import { catchError, delay, distinctUntilChanged, map, shareReplay, startWith, switchMap } from 'rxjs/operators';
+import { catchError, delay, distinctUntilChanged, map, shareReplay, startWith, switchMap, tap } from 'rxjs/operators';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { environment } from 'src/environments/environment';
@@ -41,6 +41,8 @@ export class AuthService {
 		]).pipe(
 			map(([access, docsMode]) => (access === 'full' && docsMode ? 'docs' : access)),
 			distinctUntilChanged(),
+			// Not in `logOut`, because a session may also end elsewhere, e.g. in another tab.
+			tap((access) => access === 'none' && this.docsMode$.next(false)),
 			shareReplay(1),
 		);
 	}
@@ -107,6 +109,5 @@ export class AuthService {
 	public async logOut($event: Event) {
 		$event.preventDefault();
 		await this.auth.signOut();
-		this.docsMode$.next(false);
 	}
 }

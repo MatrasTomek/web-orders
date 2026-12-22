@@ -17,7 +17,7 @@
 				</div>
 				<div class="item-wrapper__buttons">
 					<p-dropdown
-						[options]="(customers$ | async) || []"
+						[options]="(clientOptions$ | async) || []"
 						[(ngModel)]="selectedCustomer"
 						optionLabel="name"
 						[filter]="true"
@@ -80,7 +80,7 @@
 				</div>
 				<div class="item-wrapper__buttons">
 					<p-dropdown
-						[options]="(customers$ | async) || []"
+						[options]="(carrierOptions$ | async) || []"
 						[(ngModel)]="selectedCarrier"
 						optionLabel="name"
 						[filter]="true"

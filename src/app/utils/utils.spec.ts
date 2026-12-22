@@ -111,6 +111,7 @@ describe('date', () => {
 		const date = new Date(2026, 1, 3);
 		expect(toDateInputValue(date.getTime())).toBe('2026-02-03');
 		expect(toDate({ toDate: () => date })).toEqual(date);
+		expect(toDate({ seconds: date.getTime() / 1000, nanoseconds: 0 })).toEqual(date);
 		expect(toDate('nonsense')).toBeNull();
 		expect(toDate(null)).toBeNull();
 		expect(toDateInputValue(undefined)).toBe('');

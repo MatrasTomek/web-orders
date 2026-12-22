@@ -38,10 +38,15 @@ Two independent reviewers checked the branch; one of them checked the fixes thre
 
 ## Tests
 
-14 generated "should create" specs already failed on `main` for lack of providers and still fail. No other spec fails.
+11 generated "should create" specs already failed on `main` for lack of providers and still fail. No other spec fails.
 
-## Known limits, present before this work
+## Older defects fixed on top
 
-- `docsMode$` is kept in memory only, so a documents-only user who reloads the page passes `AuthGuard`. Real protection depends on the Firestore rules.
-- Saving the customer form for a customer without an email or phone sends `undefined`, which Firestore rejects.
-- Saving an existing order in the order form fails with `date.getMonth is not a function` unless the loading date is picked again.
+- **Order form:** stored dates (milliseconds, ISO text or a Timestamp) are turned into `Date` when an order is opened, so it saves without picking them again. An order also keeps its own client and carrier when their data was changed or deleted later; the dropdown used to clear them. A copied order takes the current customer data instead.
+- **Documents-only access:** `AuthService.access$` reads `docsOnly` from `users/{uid}` on every start, so a reload no longer opens the whole application. If that document cannot be read, the user gets full access; the alternative would lock everybody out when the rules forbid the read. Real protection depends on the Firestore rules.
+- **Customer form:** a missing email or phone is saved as an empty text instead of `undefined`, which Firestore rejects.
+
+## Known limits
+
+- The order number counter in the order form counts only orders ending with `2026`, so it stops growing for orders loaded in 2027 and repeats the same number.
+- The tables use the `date` pipe directly, which fails for a record whose date is still a Firestore Timestamp (saved before October 2024).
