@@ -3,10 +3,12 @@ import { CellType, CellValidator } from 'src/app/shared/editable-cell/editable-c
 import { fromDateInputValue, toDateInputValue } from 'src/app/utils/date';
 import { parseAmount, toCents } from 'src/app/utils/money';
 import { FieldChanges, getPath } from 'src/app/utils/object-path';
-import { freightAmount, orderCurrency } from 'src/app/utils/order-finance';
+import { freightAmount, FreightField, orderCurrency, withoutCurrency } from 'src/app/utils/order-finance';
 import { amountValidator, dateValidator, integerValidator, requiredValidator } from 'src/app/utils/cell-validators';
 
 export type OrderColumnKind = 'text' | 'multiline' | 'name' | 'date' | 'amount' | 'integer' | 'currency' | 'margin';
+
+const FREIGHTS: FreightField[] = ['customerFreight', 'carrierFreight'];
 
 export interface OrderColumn {
 	field: string;
@@ -99,7 +101,7 @@ export function editorValue(order: IOrder, { field, kind }: OrderColumn): string
 		case 'date':
 			return toDateInputValue(value);
 		case 'amount': {
-			const amount = freightAmount(value);
+			const amount = freightAmount(order, field.split('.')[1] as FreightField);
 			return amount === null ? String(value ?? '') : String(amount).replace('.', ',');
 		}
 		default:
@@ -111,7 +113,15 @@ export function editorValue(order: IOrder, { field, kind }: OrderColumn): string
 export function changesFor(order: IOrder, { field, kind, flag }: OrderColumn, value: string): FieldChanges {
 	switch (kind) {
 		case 'currency':
-			return { [field]: value === 'PLN' };
+			// A currency typed in an old freight would contradict the one just chosen.
+			return {
+				[field]: value === 'PLN',
+				...Object.fromEntries(
+					FREIGHTS.map((freight) => [freight, order.conditions?.[freight]] as const)
+						.filter(([, raw]) => typeof raw === 'string' && withoutCurrency(raw) !== raw)
+						.map(([freight, raw]) => [`conditions.${freight}`, withoutCurrency(raw)]),
+				),
+			};
 		case 'date':
 			return { [field]: fromDateInputValue(value, getPath(order, field)) };
 		case 'amount':
@@ -119,7 +129,7 @@ export function changesFor(order: IOrder, { field, kind, flag }: OrderColumn, va
 			// Old orders have the currency only in the text being replaced, so it is saved as well.
 			return {
 				[field]: String(toCents(parseAmount(value)!) / 100),
-				...(order.conditions.isFrachtPln == null && { 'conditions.isFrachtPln': orderCurrency(order) === 'PLN' }),
+				...(order.conditions?.isFrachtPln == null && { 'conditions.isFrachtPln': orderCurrency(order) === 'PLN' }),
 			};
 		default:
 			return flag ? { [field]: value, [flag]: value !== '' } : { [field]: value };

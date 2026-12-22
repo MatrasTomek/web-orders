@@ -13,7 +13,7 @@ import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
 import { selectMarginPercent } from 'src/app/store/selectors/settings.selectors';
 import { formatCents, formatPercent, toCents } from 'src/app/utils/money';
 import { getPath } from 'src/app/utils/object-path';
-import { freightAmount, orderCurrency, orderFinance } from 'src/app/utils/order-finance';
+import { freightAmount, FreightField, freightText, orderCurrency, orderFinance } from 'src/app/utils/order-finance';
 import { syncRows } from 'src/app/utils/sync-rows';
 import { cellType, changesFor, editorValue, OrderColumn, ORDER_COLUMNS } from './order-columns';
 
@@ -42,7 +42,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 	fieldsArray: string[] = [];
 	cardSearchTerm: string = '';
 	marginPercent: number | null = null;
-	alertMsg: string = '';
+	percentFailed = false;
 
 	readonly currencyOptions: CellOption[] = ['PLN', 'EUR'].map((value) => ({ value, label: value }));
 	readonly cellType = cellType;
@@ -70,7 +70,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 
 		this.actions$
 			.pipe(ofType(loadSettingsFailure), takeUntil(this.destroy$))
-			.subscribe(() => (this.alertMsg = 'Nie udało się wczytać procentu z ustawień, dlatego zysk nie jest liczony.'));
+			.subscribe(() => (this.percentFailed = true));
 
 		this.store.dispatch(loadSettings());
 
@@ -92,9 +92,8 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 	}
 
 	formatFreight(order: IOrder, field: string): string {
-		const raw = getPath(order, field);
-		const amount = freightAmount(raw);
-		return amount === null ? raw || '—' : this.withCurrency(toCents(amount), order);
+		const amount = freightAmount(order, field.split('.')[1] as FreightField);
+		return amount === null ? getPath(order, field) || '—' : this.withCurrency(toCents(amount), order);
 	}
 
 	margin(order: IOrder): number | null {
@@ -301,7 +300,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 							<div><strong>Pojazd:</strong> ${escapeHtml(order.orderDetails?.truck ?? '-')}</div>
 						</div>
 						<div class="box meta">
-							<div><strong>Fracht:</strong> ${escapeHtml(order.conditions?.carrierFreight ?? '-')} ${order.conditions?.isFrachtPln ? 'PLN' : 'EUR'}</div>
+							<div><strong>Fracht:</strong> ${escapeHtml(freightText(order, 'carrierFreight'))}</div>
 							<div><strong>Termin płatności:</strong> ${escapeHtml(order.conditions?.carrierTerm ?? '-')} dni</div>
 						</div>
 					</div>
@@ -387,7 +386,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 			});
 		} else if (field === 'margin' || field === 'conditions.customerFreight' || field === 'conditions.carrierFreight') {
 			// Freights are stored as text, so they have to be compared as numbers. Missing ones count as the lowest.
-			const amount = (item: IOrder) => (field === 'margin' ? this.margin(item) : freightAmount(getPath(item, field))) ?? -Number.MAX_VALUE;
+			const amount = (item: IOrder) => (field === 'margin' ? this.margin(item) : freightAmount(item, field.split('.')[1] as FreightField)) ?? -Number.MAX_VALUE;
 			return data.sort((a: IOrder, b: IOrder) => order * (amount(a) - amount(b)));
 		} else {
 			return data.sort((a: any, b: any) => {

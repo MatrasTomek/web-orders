@@ -23,6 +23,14 @@ describe('order columns', () => {
 		});
 	});
 
+	it('removes a typed currency when another one is chosen', () => {
+		const old = { conditions: { customerFreight: '1500 PLN', carrierFreight: '1200' } } as IOrder;
+		expect(changesFor(old, column('conditions.isFrachtPln'), 'EUR')).toEqual({
+			'conditions.isFrachtPln': false,
+			'conditions.customerFreight': '1500',
+		});
+	});
+
 	it('turns a requirement on with its text and off without it', () => {
 		const adr = column('conditions.adrDetails');
 		expect(changesFor(order, adr, 'klasa 3')).toEqual({ 'conditions.adrDetails': 'klasa 3', 'conditions.isAdr': true });

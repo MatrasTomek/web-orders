@@ -5,6 +5,8 @@
 		<p-multiSelect [options]="cols" [(ngModel)]="selectedColumns" optionLabel="header" placeholder="Wybierz kolumny"> </p-multiSelect>
 	</div>
 
+	<p *ngIf="percentFailed" class="form-warning">Nie udało się wczytać procentu z ustawień, dlatego zysk nie jest liczony.</p>
+
 	<!-- Układ 1 (do 1020px): karty zamiast tabeli -->
 	<div class="orders-cards mt-4">
 		<span class="p-input-icon-left orders-cards__search">
@@ -161,4 +163,3 @@
 	[confirmationMessage]="confirmationMessage"
 	confirmationAcceptLabel="Usuń"
 ></app-confirmation-modal>
-<app-alert *ngIf="alertMsg" color="warning">{{ alertMsg }}</app-alert>

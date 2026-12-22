@@ -22,7 +22,7 @@ export function parseDecimal(raw: unknown): number | null {
  * callers show it as incorrect instead of counting a wrong amount.
  */
 export function parseAmount(raw: unknown): number | null {
-	return typeof raw === 'string' && /[.,]\d{3,}\s*$/.test(raw) ? null : parseDecimal(raw);
+	return typeof raw === 'string' && /[.,]\d{3,}$/.test(raw.replace(/\s/g, '')) ? null : parseDecimal(raw);
 }
 
 export function formatPercent(percent: number): string {

@@ -1,9 +1,11 @@
 import { Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
+import { defer, EMPTY, filter, map, merge, Observable, switchMap, take } from 'rxjs';
 import { IOrder, STANDALONE_CARRIER_NAME } from '../models/order.model';
 import { ModalService } from '../services/modal.service';
 import { DocumentService } from '../services/document.service';
-import { patchOrder } from '../store/actions/order.actions';
+import { patchOrder, patchOrderFailure, patchOrderSuccess } from '../store/actions/order.actions';
 
 @Component({
 	selector: 'app-docs-modal',
@@ -25,6 +27,7 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 		public modal: ModalService,
 		private store: Store,
 		public documentService: DocumentService,
+		private actions$: Actions,
 	) {}
 
 	ngOnInit(): void {
@@ -50,30 +53,50 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 	upload(): void {
 		// Dokument bez zlecenia dodaje osobny modal (addDocOnlyModal) — tu zawsze
 		// mamy zlecenie, do którego plik jest podpinany.
-		if (!this.selectedFile || !this.activeOrder) return;
+		const order = this.activeOrder;
+		if (!this.selectedFile || !order) return;
 
-		const carrierName = this.activeOrder.carrierDetails?.name || this.standaloneCarrierName;
-		const unloadDate = this.activeOrder.orderDetails?.unloadDate;
+		const carrierName = order.carrierDetails?.name || this.standaloneCarrierName;
 
 		this.isUploading = true;
 		this.errorMessage = '';
 		this.successMessage = '';
 
-		this.documentService.uploadDocument(this.selectedFile, carrierName, unloadDate).subscribe({
-			next: (response) => {
-				this.store.dispatch(
-					patchOrder({ orderId: this.activeOrder!.id!, changes: { documentUrl: response.url } }),
-				);
-				this.successMessage = 'Dokument został przesłany pomyślnie.';
-				this.isUploading = false;
-				this.selectedFile = null;
-				this.showUploadView = false;
-			},
-			error: () => {
-				this.errorMessage = 'Błąd podczas przesyłania pliku. Spróbuj ponownie.';
-				this.isUploading = false;
-			},
+		this.documentService
+			.uploadDocument(this.selectedFile, carrierName, order.orderDetails?.unloadDate)
+			.pipe(switchMap(({ url }) => this.saveUrl(order.id!, url)))
+			.subscribe({
+				next: (saved) =>
+					this.finishUpload(order, saved ? '' : 'Plik został przesłany, ale nie udało się zapisać go w zleceniu. Spróbuj ponownie.'),
+				error: () => this.finishUpload(order, 'Błąd podczas przesyłania pliku. Spróbuj ponownie.'),
+			});
+	}
+
+	/** Emits once whether the address has been saved in the order. */
+	private saveUrl(orderId: string, documentUrl: string): Observable<boolean> {
+		const answer$ = this.actions$.pipe(
+			ofType(patchOrderSuccess, patchOrderFailure),
+			filter((action) => action.orderId === orderId && action.changes['documentUrl'] === documentUrl),
+			map(({ type }) => type === patchOrderSuccess.type),
+		);
+		const save$ = defer(() => {
+			this.store.dispatch(patchOrder({ orderId, changes: { documentUrl } }));
+			return EMPTY;
 		});
+		return merge(answer$, save$).pipe(take(1));
+	}
+
+	private finishUpload(order: IOrder, error: string): void {
+		this.isUploading = false;
+		// The modal may have been opened for another order in the meantime.
+		if (this.activeOrder?.id !== order.id) return;
+
+		this.errorMessage = error;
+		if (!error) {
+			this.successMessage = 'Dokument został przesłany pomyślnie.';
+			this.selectedFile = null;
+			this.showUploadView = false;
+		}
 	}
 
 	openInNewTab(): void {

@@ -2,7 +2,7 @@ import { IOrder } from '../models/order.model';
 import { fromDateInputValue, toDate, toDateInputValue } from './date';
 import { formatCents, formatPercent, parseAmount, parseDecimal, toCents } from './money';
 import { getPath, removePath, setPath } from './object-path';
-import { orderCurrency, orderFinance } from './order-finance';
+import { freightText, orderCurrency, orderFinance } from './order-finance';
 import { buildOrderReport } from './order-report';
 import { customRange, periodLabel, periodRange, rangeLabel, shiftAnchor } from './report-period';
 import { syncRows } from './sync-rows';
@@ -22,7 +22,7 @@ describe('money', () => {
 	});
 
 	it('returns null instead of guessing', () => {
-		['', ' ', 'abc', '12 EUR', '1,2,3', '1e3', '1.200', '1,200', '12.000', '1,200.50', '12.34,5', null, undefined, NaN, {}].forEach((raw) => expect(parseAmount(raw)).toBeNull());
+		['', ' ', 'abc', '12 EUR', '1,2,3', '1e3', '1.200', '1,200', '12.000', '1,200.50', '12.34,5', '1, 200', '1.2 00', null, undefined, NaN, {}].forEach((raw) => expect(parseAmount(raw)).toBeNull());
 	});
 
 	it('allows more decimals in a percent', () => {
@@ -78,7 +78,19 @@ describe('orderFinance', () => {
 		expect(orderCurrency(old)).toBe('PLN');
 		expect(orderFinance(old, 0).margin).toBe(29950);
 		expect(orderCurrency(order({ customerFreight: '900 EUR', carrierFreight: '800' }))).toBe('EUR');
-		expect(orderCurrency(order({ customerFreight: '1500 PLN', isFrachtPln: false }))).toBe('EUR');
+	});
+
+	it('never counts an amount typed in the other currency', () => {
+		const contradicting = order({ customerFreight: '1500 PLN', carrierFreight: '300', isFrachtPln: false });
+		expect(orderFinance(contradicting, 0)).toEqual({ revenue: null, deduction: null, cost: 30000, margin: null });
+		const mixed = order({ customerFreight: '1500 PLN', carrierFreight: '300 EUR' });
+		expect(orderFinance(mixed, 0)).toEqual({ revenue: 150000, deduction: 0, cost: null, margin: null });
+	});
+
+	it('prints the currency once', () => {
+		expect(freightText(order({ carrierFreight: '1200 PLN', isFrachtPln: true }), 'carrierFreight')).toBe('1200 PLN');
+		expect(freightText(order({ carrierFreight: '1200', isFrachtPln: true }), 'carrierFreight')).toBe('1200 PLN');
+		expect(freightText(order({}), 'carrierFreight')).toBe('- EUR');
 	});
 
 	it('gives no margin when any part is unknown, and a negative one for a loss', () => {

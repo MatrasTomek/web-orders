@@ -38,7 +38,7 @@
 			class="filters__print"
 			icon="pi pi-print"
 			label="Drukuj / PDF"
-			[disabled]="!report?.currencies?.length || (marginPercent === null && !percentFailed)"
+			[disabled]="!report?.currencies?.length || ordersFailed || (marginPercent === null && !percentFailed)"
 			(click)="print()"
 		></button>
 	</div>
@@ -85,7 +85,9 @@
 						{{ formatCents(total.revenue) }}
 					</td>
 					<td class="number">
-						<span class="p-column-title">Potrącenie</span>
+						<span class="p-column-title"
+							>Potrącenie <ng-container *ngIf="marginPercent !== null">({{ formatPercent(marginPercent) }})</ng-container></span
+						>
 						{{ formatCents(total.deduction) }}
 					</td>
 					<td class="number">

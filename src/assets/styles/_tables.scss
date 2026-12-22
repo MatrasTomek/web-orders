@@ -14,7 +14,9 @@
   border-top: none !important;
 }
 
-.p-datatable > .p-datatable-wrapper {
+// Room for the cell editor and its error message, which would otherwise be cut off in the last row.
+.p-datatable > .p-datatable-wrapper:has(app-editable-cell) {
+  padding-bottom: 4.5rem;
 }
 .p-datatable .p-datatable-thead > tr > th {
   background: $tableHeaderBackground !important;
