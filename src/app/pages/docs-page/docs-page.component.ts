@@ -1,20 +1,20 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { AngularFireAuth } from '@angular/fire/compat/auth';
 import { Store } from '@ngrx/store';
 import { Table } from 'primeng/table';
-import { Observable } from 'rxjs';
+import { filter, Observable, Subject, take, takeUntil } from 'rxjs';
 import { IOrder, STANDALONE_CARRIER_NAME } from 'src/app/models/order.model';
 import { AuthService } from 'src/app/services/auth.service';
 import { ModalService } from 'src/app/services/modal.service';
 import { loadOrders } from 'src/app/store/actions/order.actions';
-import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
+import { selectAllOrders, selectOrdersLoaded, selectOrdersLoadFailed } from 'src/app/store/selectors/order.selectors';
 
 @Component({
 	selector: 'app-docs-page',
 	templateUrl: './docs-page.component.html',
 	styleUrls: ['./docs-page.component.scss'],
 })
-export class DocsPageComponent implements OnInit {
+export class DocsPageComponent implements OnInit, OnDestroy {
 	@ViewChild('docsTb') docsTable!: Table;
 
 	credentials = { email: '', password: '' };
@@ -41,28 +41,35 @@ export class DocsPageComponent implements OnInit {
 		'orderDetails.unloadDate',
 	];
 
-	ngOnInit() {
-		this.orders$.subscribe((orders) => {
-			if (!orders || orders.length === 0) {
-				this.store.dispatch(loadOrders());
-			} else {
-				this.ordersList = orders.map((order) => {
-					if (order.isDocOnly && !order.carrierDetails?.name?.trim()) {
-						return {
-							...order,
-							carrierDetails: {
-								...order.carrierDetails,
-								name: STANDALONE_CARRIER_NAME,
-							},
-						};
-					}
+	readonly loadFailed$: Observable<boolean> = this.store.select(selectOrdersLoadFailed);
+	private destroy$ = new Subject<void>();
 
-					return order;
-				});
-				// The modal must show the new document after a replacement.
-				this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
-			}
+	ngOnInit() {
+		this.orders$.pipe(takeUntil(this.destroy$)).subscribe((orders) => {
+			this.ordersList = orders.map((order) =>
+				order.isDocOnly && !order.carrierDetails?.name?.trim()
+					? { ...order, carrierDetails: { ...order.carrierDetails, name: STANDALONE_CARRIER_NAME } }
+					: order,
+			);
+			// The modal must show the new document after a replacement.
+			this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
 		});
+		this.store
+			.select(selectOrdersLoaded)
+			.pipe(
+				take(1),
+				filter((loaded) => !loaded),
+			)
+			.subscribe(() => this.load());
+	}
+
+	load() {
+		this.store.dispatch(loadOrders());
+	}
+
+	ngOnDestroy() {
+		this.destroy$.next();
+		this.destroy$.complete();
 	}
 
 	handleInput(event: Event) {

@@ -4,6 +4,8 @@
 		<p-button type="button" class="" label="Dodaj klienta" (click)="openAddModal($event)"> </p-button>
 	</div>
 
+	<app-load-error *ngIf="loadFailed$ | async" (retry)="load()"></app-load-error>
+
 	<!-- Układ 1 (do 1020px): karty zamiast tabeli -->
 	<div class="customers-cards mt-4">
 		<span class="p-input-icon-left customers-cards__search">

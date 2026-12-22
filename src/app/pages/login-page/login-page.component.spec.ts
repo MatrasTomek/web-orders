@@ -1,23 +1,19 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
 import { LoginPageComponent } from './login-page.component';
 
 describe('LoginPageComponent', () => {
-  let component: LoginPageComponent;
-  let fixture: ComponentFixture<LoginPageComponent>;
+	it('logs in with the entered data', async () => {
+		const signInWithEmailAndPassword = jasmine.createSpy('signIn').and.resolveTo({});
+		const component = new LoginPageComponent({ signInWithEmailAndPassword } as any);
+		component.credentials = { email: 'jan@example.com', password: 'haslo' };
+		await component.login();
+		expect(signInWithEmailAndPassword).toHaveBeenCalledOnceWith('jan@example.com', 'haslo');
+	});
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ LoginPageComponent ]
-    })
-    .compileComponents();
-
-    fixture = TestBed.createComponent(LoginPageComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+	it('lets the user correct a wrong password', async () => {
+		spyOn(console, 'error');
+		const component = new LoginPageComponent({ signInWithEmailAndPassword: () => Promise.reject(new Error('wrong')) } as any);
+		await component.login();
+		expect(component.alertMsg).toBe('Błędny login lub hasło.');
+		expect(component.inSubmission).toBeFalse();
+	});
 });

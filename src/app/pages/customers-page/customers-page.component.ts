@@ -1,9 +1,9 @@
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
-import { selectAllCustomers } from 'src/app/store/selectors/customer.selectors';
+import { selectAllCustomers, selectCustomersLoaded, selectCustomersLoadFailed } from 'src/app/store/selectors/customer.selectors';
 import { deleteCustomer, loadCustomers, patchCustomer } from '../../store/actions/customer.actions';
-import { Observable, Subject, takeUntil } from 'rxjs';
+import { filter, Observable, Subject, take, takeUntil } from 'rxjs';
 import { ModalService } from 'src/app/services/modal.service';
 import { Table } from 'primeng/table';
 import ICustomer from 'src/app/models/customer.model';
@@ -43,16 +43,24 @@ export class CustomersPageComponent implements OnInit, OnDestroy {
 		{ field: 'phone', header: 'Telefon', validator: formValidator('Minimum 9 znaków', Validators.minLength(9)) },
 	];
 
+	readonly loadFailed$: Observable<boolean> = this.store.select(selectCustomersLoadFailed);
 	private destroy$ = new Subject<void>();
 
 	ngOnInit() {
-		this.customers$.pipe(takeUntil(this.destroy$)).subscribe((customers) => {
-			if (!customers || customers.length === 0) {
-				this.store.dispatch(loadCustomers());
-			} else {
-				this.customersList = syncRows(this.customersList, customers);
-			}
-		});
+		this.customers$
+			.pipe(takeUntil(this.destroy$))
+			.subscribe((customers) => (this.customersList = syncRows(this.customersList, customers)));
+		this.store
+			.select(selectCustomersLoaded)
+			.pipe(
+				take(1),
+				filter((loaded) => !loaded),
+			)
+			.subscribe(() => this.load());
+	}
+
+	load() {
+		this.store.dispatch(loadCustomers());
 	}
 
 	ngOnDestroy() {

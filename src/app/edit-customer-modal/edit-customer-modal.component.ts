@@ -1,6 +1,8 @@
 import { Component, Input, OnDestroy, OnInit, Output, EventEmitter } from '@angular/core';
+import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { editCustomer } from '../store/actions/customer.actions';
+import { filter, Subject, take, takeUntil } from 'rxjs';
+import { editCustomer, editCustomerFailure, editCustomerSuccess } from '../store/actions/customer.actions';
 import { FormGroup, FormControl, Validators } from '@angular/forms';
 import { ModalService } from 'src/app/services/modal.service';
 import ICustomer from '../models/customer.model';
@@ -15,6 +17,7 @@ export class EditCustomerModalComponent implements OnInit, OnDestroy {
 	@Output() editUpdate = new EventEmitter();
 
 	inSubmission: boolean = false;
+	private destroy$ = new Subject<void>();
 
 	showAlert: boolean = false;
 	alertMsg: string = 'Proszę czekać, klient jest zapisywany.';
@@ -36,7 +39,7 @@ export class EditCustomerModalComponent implements OnInit, OnDestroy {
 		id: this.customerID,
 	});
 
-	constructor(public modal: ModalService, private store: Store) {}
+	constructor(public modal: ModalService, private store: Store, private actions$: Actions) {}
 
 	ngOnInit(): void {
 		this.modal.register('editCustomer');
@@ -58,6 +61,7 @@ export class EditCustomerModalComponent implements OnInit, OnDestroy {
 	}
 
 	ngOnDestroy() {
+		this.destroy$.next();
 		this.modal.unregister('editCustomer');
 	}
 
@@ -69,33 +73,34 @@ export class EditCustomerModalComponent implements OnInit, OnDestroy {
 		this.alertMsg = 'Proszę czekać, klient jest zapisywany.';
 		this.alertColor = 'info';
 		this.inSubmission = true;
-		try {
-			this.store.dispatch(editCustomer({ customer: this.editCustomerForm.value as ICustomer }));
-			// this.customer.editCustomer(
-			//     this.activeCustomer.id as string,
-			//     this.editCustomerForm.value as ICustomer
-			//   );
-		} catch (e) {
-			console.error(e);
-			this.alertMsg = 'Cos poszło nie tak, spróbuj jeszcze raz za chwilę.';
-			this.alertColor = 'warning';
+		const customer = this.editCustomerForm.value as ICustomer;
+		const answer$ = this.actions$.pipe(
+			ofType(editCustomerSuccess, editCustomerFailure),
+			filter((action) => action.customer.id === customer.id),
+			take(1),
+			takeUntil(this.destroy$),
+		);
+		answer$.subscribe(({ type }) => {
+			if (this.activeCustomer?.id !== customer.id) {
+				return;
+			}
 			this.inSubmission = false;
+			if (type === editCustomerFailure.type) {
+				// The reason is shown by the application; the form keeps the data.
+				this.showAlert = false;
+				return;
+			}
+			this.editUpdate.emit();
+			this.alertMsg = 'Sukces! Klient zapisany.';
+			this.alertColor = 'success';
+			if (this.modal.isModalOpen('editCustomer')) {
+				this.closeModal('close');
+			}
 			setTimeout(() => {
 				this.showAlert = false;
-			}, 3000);
-			return;
-		}
-		this.editUpdate
-			.emit
-			// this.editCustomerForm.value as ICustomer
-			();
-
-		this.alertMsg = 'Sukces! Klient zapisany.';
-		this.alertColor = 'success';
-		this.closeModal('close');
-		setTimeout(() => {
-			this.showAlert = false;
-		}, 2500);
+			}, 2500);
+		});
+		this.store.dispatch(editCustomer({ customer }));
 	}
 
 	closeModal($event: any) {

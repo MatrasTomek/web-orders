@@ -26,4 +26,4 @@
 <app-login-modal></app-login-modal>
 <app-add-docs-user-modal></app-add-docs-user-modal>
 <app-spinner *ngIf="showSpinner$ | async"></app-spinner>
-<app-alert *ngIf="saveFailed$ | async" color="warning">Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.</app-alert>
+<app-alert *ngIf="failureMessage$ | async as message" color="warning">{{ message }}</app-alert>

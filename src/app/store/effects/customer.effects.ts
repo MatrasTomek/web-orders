@@ -1,6 +1,6 @@
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, map, mergeMap, tap } from 'rxjs/operators';
-import { from, of } from 'rxjs';
+import { catchError, map, mergeMap } from 'rxjs/operators';
+import { defer, from, of } from 'rxjs';
 import { CustomerService } from '../../services/customer.service';
 import {
 	loadCustomers,
@@ -20,7 +20,6 @@ import {
 	patchCustomerFailure,
 } from '../actions/customer.actions';
 import { Injectable } from '@angular/core';
-import ICustomer from 'src/app/models/customer.model';
 
 @Injectable()
 export class CustomerEffects {
@@ -42,11 +41,9 @@ export class CustomerEffects {
 		this.actions$.pipe(
 			ofType(addCustomer),
 			mergeMap(({ customer }) =>
-				this.customerService.createCustomer(customer).then((docRef) =>
-					docRef.get().then((doc) => {
-						const newCustomer = { id: docRef.id, ...doc.data() } as ICustomer;
-						return addCustomerSuccess({ customer: newCustomer });
-					})
+				defer(() => this.customerService.createCustomer(customer)).pipe(
+					map(({ id }) => addCustomerSuccess({ customer: { ...customer, id } })),
+					catchError((error) => of(addCustomerFailure({ error: error.message, customer })))
 				)
 			)
 		)
@@ -58,7 +55,7 @@ export class CustomerEffects {
 			mergeMap(({ customer }) => {
 				return from(this.customerService.editCustomer(customer.id!, customer)).pipe(
 					map(() => editCustomerSuccess({ customer })),
-					catchError((error) => of(editCustomerFailure({ error: error.message })))
+					catchError((error) => of(editCustomerFailure({ error: error.message, customer })))
 				);
 			})
 		)

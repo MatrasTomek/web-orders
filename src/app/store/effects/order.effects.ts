@@ -1,6 +1,6 @@
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, map, mergeMap, tap } from 'rxjs/operators';
-import { from, of } from 'rxjs';
+import { catchError, map, mergeMap } from 'rxjs/operators';
+import { defer, from, of } from 'rxjs';
 import { OrderService } from '../../services/order.service';
 import {
 	loadOrders,
@@ -20,8 +20,6 @@ import {
 	patchOrderFailure,
 } from '../actions/order.actions';
 import { Injectable } from '@angular/core';
-import ICustomer from 'src/app/models/customer.model';
-import { IOrder } from 'src/app/models/order.model';
 
 @Injectable()
 export class OrderEffects {
@@ -43,11 +41,9 @@ export class OrderEffects {
 		this.actions$.pipe(
 			ofType(addOrder),
 			mergeMap(({ Order }) =>
-				this.orderService.createOrder(Order).then((docRef) =>
-					docRef.get().then((doc) => {
-						const newOrder = { id: docRef.id, ...doc.data() } as IOrder;
-						return addOrderSuccess({ order: newOrder });
-					})
+				defer(() => this.orderService.createOrder(Order)).pipe(
+					map(({ id }) => addOrderSuccess({ order: { ...Order, id } })),
+					catchError((error) => of(addOrderFailure({ error: error.message, order: Order })))
 				)
 			)
 		)
@@ -59,7 +55,7 @@ export class OrderEffects {
 			mergeMap(({ orderId, order }) => {
 				return from(this.orderService.editOrder(orderId, order)).pipe(
 					map(() => editOrderSuccess({ orderId, order })),
-					catchError((error) => of(editOrderFailure({ error: error.message })))
+					catchError((error) => of(editOrderFailure({ error: error.message, orderId })))
 				);
 			})
 		)

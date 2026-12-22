@@ -1,0 +1,63 @@
+// Proposal. Compare it with the rules used now (Firebase console > Firestore Database > Rules) before publishing.
+// Not deployed from this repository.
+//
+// It keeps what the application does today: everybody who registers gets full access, because the registration is open.
+// A documents-only user can still read whole orders, freights included: Firestore cannot hide single fields.
+rules_version = '2';
+service cloud.firestore {
+	match /databases/{database}/documents {
+		function signedIn() {
+			return request.auth != null;
+		}
+		function me() {
+			return /databases/$(database)/documents/users/$(request.auth.uid);
+		}
+		function docsOnly() {
+			return exists(me()) && get(me()).data.get('docsOnly', false) == true;
+		}
+		function fullAccess() {
+			return signedIn() && !docsOnly();
+		}
+		function changedOnly(fields) {
+			return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+		}
+
+		// Files are stored by php/upload.php. The address is opened by other users, so no other one is accepted.
+		function uploadedFile() {
+			return request.resource.data.documentUrl.matches('https?://zlecenia[.]developerweb[.]pl/.*uploads/.*');
+		}
+
+		match /users/{uid} {
+			allow read: if signedIn() && request.auth.uid == uid;
+			// The own account, or a documents-only account made for somebody else.
+			allow create: if signedIn() && (
+				(request.auth.uid == uid && !('docsOnly' in request.resource.data)) ||
+				(request.auth.uid != uid && fullAccess() && request.resource.data.docsOnly == true)
+			);
+			// Nobody can lift their own limit.
+			allow update: if signedIn() && request.auth.uid == uid &&
+				!request.resource.data.diff(resource.data).affectedKeys().hasAny(['docsOnly']);
+		}
+
+		match /orders/{id} {
+			allow read: if signedIn();
+			allow create: if fullAccess() || (
+				signedIn() && request.resource.data.get('isDocOnly', false) == true &&
+				!('orderNumber' in request.resource.data) && uploadedFile()
+			);
+			allow update: if fullAccess() || (signedIn() && changedOnly(['documentUrl']) && uploadedFile());
+			allow delete: if fullAccess();
+		}
+
+		match /customers/{id} {
+			allow read, write: if fullAccess();
+		}
+
+		// The last order number given in every year. It may only grow.
+		match /counters/{id} {
+			allow read: if fullAccess();
+			allow create: if fullAccess() && request.resource.data.last is int;
+			allow update: if fullAccess() && request.resource.data.last is int && request.resource.data.last > resource.data.last;
+		}
+	}
+}

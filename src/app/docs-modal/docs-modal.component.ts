@@ -123,7 +123,8 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 	}
 
 	openInNewTab(): void {
-		if (this.activeOrder?.documentUrl) {
+		// Any other kind of address, such as `javascript:`, would run in this application.
+		if (this.activeOrder?.documentUrl && /^https?:\/\//i.test(this.activeOrder.documentUrl)) {
 			window.open(this.activeOrder.documentUrl, '_blank');
 		}
 	}

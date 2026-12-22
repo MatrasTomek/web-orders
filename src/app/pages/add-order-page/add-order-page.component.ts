@@ -6,14 +6,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { ModalService } from 'src/app/services/modal.service';
 import { OrderService } from 'src/app/services/order.service';
-import { OrderNumberGeneratorService } from 'src/app/services/order-number-generator.service';
-import { filter, firstValueFrom, map, Observable, take } from 'rxjs';
+import { filter, map, Observable, take } from 'rxjs';
 import { ObjectUtils } from 'primeng/utils';
+import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { addOrder, editOrder } from 'src/app/store/actions/order.actions';
+import { addOrder, addOrderFailure, addOrderSuccess, editOrder, editOrderFailure, editOrderSuccess } from 'src/app/store/actions/order.actions';
 import ICustomer from 'src/app/models/customer.model';
 import { toDate } from 'src/app/utils/date';
-import { selectAllCustomers } from 'src/app/store/selectors/customer.selectors';
+import { selectAllCustomers, selectCustomersLoaded, selectCustomersLoadFailed } from 'src/app/store/selectors/customer.selectors';
 import { loadCustomers } from 'src/app/store/actions/customer.actions';
 
 @Component({
@@ -25,7 +25,11 @@ export class AddOrderPageComponent implements OnInit, OnDestroy {
 	items: MenuItem[] = [];
 	activeIndex: number = 0;
 	orderEditData: any = {};
+	readonly customersFailed$: Observable<boolean> = this.store.select(selectCustomersLoadFailed);
 	customers$: Observable<ICustomer[]> = this.store.select(selectAllCustomers);
+	/** Customer data kept in the edited order; listed only when it differs from the current data. */
+	savedClient: ICustomer | null = null;
+	savedCarrier: ICustomer | null = null;
 	clientOptions$: Observable<ICustomer[]> = this.customers$;
 	carrierOptions$: Observable<ICustomer[]> = this.customers$;
 	selectedCustomer: ICustomer | null = null;
@@ -36,8 +40,8 @@ export class AddOrderPageComponent implements OnInit, OnDestroy {
 		private orderItem: OrderService,
 		private route: ActivatedRoute,
 		private router: Router,
-		private orderNumberGen: OrderNumberGeneratorService,
-		private store: Store
+		private store: Store,
+		private actions$: Actions,
 	) {
 		this.route.queryParams.subscribe((params) => {
 			this.orderEditData = params;
@@ -46,6 +50,8 @@ export class AddOrderPageComponent implements OnInit, OnDestroy {
 
 	//form
 	inSubmission: boolean = false;
+	/** Covers the page with the spinner. */
+	isWaiting = false;
 	private destroyed = false;
 	showAlert = false;
 	alertMsg = 'Proszę czekać, klient jest dodawany.';
@@ -125,16 +131,22 @@ export class AddOrderPageComponent implements OnInit, OnDestroy {
 		this.activeIndex = $event;
 	}
 
+	loadCustomers() {
+		this.store.dispatch(loadCustomers());
+	}
+
 	ngOnDestroy() {
 		this.destroyed = true;
 	}
 
 	ngOnInit() {
-		this.customers$.subscribe((customers) => {
-			if (!customers || customers.length === 0) {
-				this.store.dispatch(loadCustomers());
-			}
-		});
+		this.store
+			.select(selectCustomersLoaded)
+			.pipe(
+				take(1),
+				filter((loaded) => !loaded),
+			)
+			.subscribe(() => this.loadCustomers());
 
 		this.loadDate.markAsTouched();
 		this.loadDate.markAsDirty();
@@ -237,6 +249,8 @@ export class AddOrderPageComponent implements OnInit, OnDestroy {
 			return;
 		}
 
+		this.savedClient = clientDetails;
+		this.savedCarrier = carrierDetails;
 		this.selectedCustomer = clientDetails;
 		this.selectedCarrier = carrierDetails;
 		this.clientOptions$ = this.optionsWith(clientDetails);
@@ -353,6 +367,7 @@ export class AddOrderPageComponent implements OnInit, OnDestroy {
 		this.alertMsg = 'Proszę czekać, zlecenie jest dodawane.';
 		this.alertColor = 'info';
 		this.inSubmission = true;
+		this.isWaiting = true;
 
 		// Taken now: while the number is being read, Back may open another order in this very component.
 		const editData = this.orderEditData;
@@ -364,12 +379,16 @@ export class AddOrderPageComponent implements OnInit, OnDestroy {
 		let orderNumber: string = editData?.orderNumber;
 		if (!orderNumber) {
 			try {
-				orderNumber = this.orderNumberGen.nextNumber(await firstValueFrom(this.orderItem.getOrderNumbers()), orderDetails.loadDate!);
+				orderNumber = await this.orderItem.reserveOrderNumber(orderDetails.loadDate!);
 			} catch (e) {
 				console.error(e);
+				if (this.destroyed) {
+					// The message below would not be seen any more.
+					this.store.dispatch(addOrderFailure({ error: 'No order number' }));
+				}
 				this.alertMsg = 'Nie udało się nadać numeru. Zlecenie nie zostało zapisane, spróbuj jeszcze raz.';
 				this.alertColor = 'warning';
-				this.inSubmission = false;
+				this.stopSubmission();
 				return;
 			}
 		}
@@ -390,40 +409,39 @@ export class AddOrderPageComponent implements OnInit, OnDestroy {
 			conditions,
 		};
 
-		try {
-			if (Object.keys(editData).length !== 0 && editData?.id) {
-				this.store.dispatch(editOrder({ orderId: editData.id, order: completeOrder as IOrder }));
-			} else {
-				this.store.dispatch(addOrder({ Order: completeOrder as IOrder }));
-			}
-		} catch (e) {
-			console.error(e);
-
-			this.alertMsg = 'Cos poszło nie tak, spróbuj jeszcze raz za chwilę.';
+		const isEdit = !!editData?.id;
+		// Without a connection Firestore answers only after it is back, so the user must not wait for it.
+		const noAnswer = setTimeout(() => {
+			this.isWaiting = false;
+			this.alertMsg = 'Brak odpowiedzi serwera. Nie zamykaj tej karty: zlecenie zapisze się, gdy wróci połączenie.';
 			this.alertColor = 'warning';
-			this.inSubmission = false;
+		}, 15000);
 
-			setTimeout(() => {
-				this.showAlert = false;
-			}, 3000);
+		this.actions$
+			.pipe(
+				ofType(addOrderSuccess, addOrderFailure, editOrderSuccess, editOrderFailure),
+				// An answer to an earlier order may still come, e.g. after the connection is back.
+				filter((action) => ('orderId' in action ? action.orderId === editData?.id : !isEdit && action.order?.orderNumber === orderNumber)),
+				take(1),
+			)
+			.subscribe(({ type }) => {
+				clearTimeout(noAnswer);
+				if (type === addOrderFailure.type || type === editOrderFailure.type) {
+					// The reason is shown by the application; the form keeps the data, so the user can try again.
+					this.showAlert = false;
+					this.stopSubmission();
+				} else if (!this.destroyed) {
+					this.router.navigate(['/orders']);
+				}
+			});
 
-			return;
-		}
+		this.store.dispatch(
+			isEdit ? editOrder({ orderId: editData.id, order: completeOrder as IOrder }) : addOrder({ Order: completeOrder as IOrder }),
+		);
+	}
 
-		this.alertMsg = Object.keys(editData).length !== 0 ? 'Sukces! Zlecenie zmienione.' : 'Sukces! Zlecenie dodane.';
-		this.alertColor = 'success';
+	private stopSubmission() {
 		this.inSubmission = false;
-
-		if (!this.destroyed) {
-			this.router.navigate(['/orders']);
-		}
-		this.client = null;
-		this.selectedCustomer = null;
-		this.carrier = null;
-		this.selectedCarrier = null;
-
-		setTimeout(() => {
-			this.showAlert = false;
-		}, 2500);
+		this.isWaiting = false;
 	}
 }

@@ -22,9 +22,9 @@ There is no linter configured. Formatting is Prettier (`.prettierrc`): **tabs (w
 Orders and customers flow through NgRx (`src/app/store/{actions,reducers,effects,selectors}`). Effects call the Firestore-backed services and dispatch `*Success`/`*Failure` actions. There is also a `spinner` slice toggled to show the global loading spinner.
 
 Crucially, the **services are the Firestore boundary** — components and effects never touch `AngularFirestore` directly:
-- `OrderService` / `CustomerService` wrap `db.collection('orders' | 'customers')`. Note `getOrders()` wraps a `valueChanges()` subscription in a `Promise` (resolves once), so the store holds a snapshot, not a live stream.
-- `AuthService` wraps `AngularFireAuth` + the `users` collection. It also exposes `docsMode$` (a `BehaviorSubject`) — see below.
-- `OrderNumberGeneratorService` builds order numbers like `12/CZE/2026` (Polish month abbreviations).
+- `OrderService` / `CustomerService` wrap `db.collection('orders' | 'customers')`. `getOrders()` / `getCustomers()` read once from the server and fail offline, so the store holds a snapshot, not a live stream.
+- `AuthService` wraps `AngularFireAuth` + the `users` collection. It also exposes `access$` — see below.
+- `OrderNumberGeneratorService` formats and reads order numbers like `12/CZE/2026` (Polish month abbreviations); `OrderService.reserveOrderNumber()` reserves the next one in a transaction on `counters/orders-<year>`.
 - `PdfGeneratorService` builds order PDFs with jsPDF + jspdf-autotable.
 
 When adding a feature that reads/writes Firestore, follow the existing pattern: service method → effect → action → reducer → selector. Don't call Firestore from components.

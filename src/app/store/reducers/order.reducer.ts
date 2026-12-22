@@ -24,6 +24,9 @@ export interface OrderState {
 	pending: PendingWrites;
 	error: string | null;
 	loading: boolean;
+	loadFailed: boolean;
+	/** Whether the whole list has been read; a single added record does not count. */
+	loaded: boolean;
 }
 
 export const initialState: OrderState = {
@@ -31,6 +34,8 @@ export const initialState: OrderState = {
 	pending: {},
 	error: null,
 	loading: false,
+	loadFailed: false,
+	loaded: false,
 };
 
 const records = ({ orders, pending }: OrderState): Records<IOrder> => ({ items: orders, pending });
@@ -39,13 +44,13 @@ const withRecords = (state: OrderState, { items, pending }: Records<IOrder>): Or
 
 export const orderReducer = createReducer(
 	initialState,
-	on(loadOrders, (state) => ({ ...state, loading: true })),
-	on(loadOrdersSuccess, (state, { orders }) => ({ ...state, orders, loading: false })),
-	on(loadOrdersFailure, (state, { error }) => ({ ...state, error, loading: false })),
+	on(loadOrders, (state) => ({ ...state, loading: true, loadFailed: false })),
+	on(loadOrdersSuccess, (state, { orders }) => ({ ...state, orders, loading: false, loaded: true })),
+	on(loadOrdersFailure, (state, { error }) => ({ ...state, error, loading: false, loadFailed: true })),
 	on(addOrder, (state) => ({ ...state, loading: true })),
 	on(addOrderSuccess, (state, { order }) => ({
 		...state,
-		orders: [order, ...state.orders],
+		orders: [order, ...state.orders.filter(({ id }) => id !== order.id)],
 		loading: false,
 	})),
 	on(addOrderFailure, (state, { error }) => ({ ...state, error, loading: false })),

@@ -1,12 +1,42 @@
 import { Component } from '@angular/core';
-import { Actions, ofType } from '@ngrx/effects';
+import { Actions } from '@ngrx/effects';
 import { Router } from '@angular/router';
 import { Access, AuthService } from './services/auth.service';
-import { Store } from '@ngrx/store';
+import { Action, Store } from '@ngrx/store';
 import { filter, map, merge, Observable, switchMap, timer } from 'rxjs';
-import { patchCustomerFailure } from './store/actions/customer.actions';
-import { patchOrderFailure } from './store/actions/order.actions';
+import {
+	addCustomer,
+	addCustomerFailure,
+	deleteCustomer,
+	deleteCustomerFailure,
+	editCustomer,
+	editCustomerFailure,
+	patchCustomerFailure,
+} from './store/actions/customer.actions';
+import {
+	addOrder,
+	addOrderFailure,
+	deleteOrder,
+	deleteOrderFailure,
+	editOrder,
+	editOrderFailure,
+	patchOrderFailure,
+} from './store/actions/order.actions';
 import { isSpinnerVisible } from './store/selectors/spinner.selector';
+
+const FAILURE_MESSAGES: Record<string, string> = {
+	[addOrderFailure.type]: 'Nie udało się dodać zlecenia. Spróbuj jeszcze raz.',
+	[editOrderFailure.type]: 'Nie udało się zapisać zmian w zleceniu. Spróbuj jeszcze raz.',
+	[deleteOrderFailure.type]: 'Nie udało się usunąć zlecenia. Spróbuj jeszcze raz.',
+	[addCustomerFailure.type]: 'Nie udało się dodać klienta. Spróbuj jeszcze raz.',
+	[editCustomerFailure.type]: 'Nie udało się zapisać zmian klienta. Spróbuj jeszcze raz.',
+	[deleteCustomerFailure.type]: 'Nie udało się usunąć klienta. Spróbuj jeszcze raz.',
+	[patchOrderFailure.type]: 'Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.',
+	[patchCustomerFailure.type]: 'Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.',
+};
+
+/** A new attempt removes the message about the previous one. */
+const ATTEMPTS: string[] = [addOrder, editOrder, deleteOrder, addCustomer, editCustomer, deleteCustomer].map(({ type }) => type);
 
 @Component({
 	selector: 'app-root',
@@ -17,13 +47,14 @@ export class AppComponent {
 	title = 'web-order';
 	showSpinner$: Observable<boolean>;
 
-	// Kept here, because the user may leave the page before the answer to an inline edit arrives.
-	readonly saveFailed$: Observable<boolean> = this.actions$.pipe(
-		ofType(patchOrderFailure, patchCustomerFailure),
-		switchMap(() =>
+	// Kept here, because the user may leave the page before the answer to a write arrives.
+	readonly failureMessage$: Observable<string> = this.actions$.pipe(
+		filter(({ type }: Action) => type in FAILURE_MESSAGES || ATTEMPTS.includes(type)),
+		map(({ type }) => FAILURE_MESSAGES[type] ?? ''),
+		switchMap((message) =>
 			merge(
-				timer(0).pipe(map(() => true)),
-				timer(6000).pipe(map(() => false)),
+				timer(0).pipe(map(() => message)),
+				timer(6000).pipe(map(() => '')),
 			),
 		),
 	);

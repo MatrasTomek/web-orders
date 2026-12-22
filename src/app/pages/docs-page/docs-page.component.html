@@ -39,6 +39,7 @@
 
 <div class="page-wrapper" *ngIf="auth.isAuthenticated$ | async">
 	<h2 class="page-title mb-4">Dokumenty</h2>
+	<app-load-error *ngIf="loadFailed$ | async" (retry)="load()"></app-load-error>
 	<div class="tables mt-4">
 		<p-table
 			*ngIf="ordersList"

@@ -1,16 +1,18 @@
-import { TestBed } from '@angular/core/testing';
-
+import { of, throwError } from 'rxjs';
 import { CustomerService } from './customer.service';
 
 describe('CustomerService', () => {
-  let service: CustomerService;
+	const service = (collection: object) => new CustomerService({ collection: () => collection } as any);
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(CustomerService);
-  });
+	it('loads customers and reports a failure instead of waiting forever', async () => {
+		const get = jasmine.createSpy('get').and.returnValue(of({ docs: [{ id: '1', data: () => ({ name: 'OMEGA' }) }] }));
+		expect(await service({ get }).getCustomers()).toEqual([{ id: '1', name: 'OMEGA' }] as any);
+		expect(get).toHaveBeenCalledOnceWith({ source: 'server' });
+		await expectAsync(service({ get: () => throwError(() => new Error('denied')) }).getCustomers()).toBeRejected();
+	});
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
+	it('reports a failed deletion', async () => {
+		const collection = { doc: () => ({ delete: () => Promise.reject(new Error('denied')) }) };
+		await expectAsync(service(collection).deleteCustomer('1')).toBeRejected();
+	});
 });
