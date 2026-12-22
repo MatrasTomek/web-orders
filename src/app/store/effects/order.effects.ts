@@ -15,6 +15,9 @@ import {
 	deleteOrder,
 	deleteOrderSuccess,
 	deleteOrderFailure,
+	patchOrder,
+	patchOrderSuccess,
+	patchOrderFailure,
 } from '../actions/order.actions';
 import { Injectable } from '@angular/core';
 import ICustomer from 'src/app/models/customer.model';
@@ -71,6 +74,18 @@ export class OrderEffects {
 					catchError((error) => of(deleteOrderFailure({ error: error.message })))
 				);
 			})
+		)
+	);
+
+	patchOrder$ = createEffect(() =>
+		this.actions$.pipe(
+			ofType(patchOrder),
+			mergeMap(({ orderId, changes }) =>
+				from(this.orderService.patchOrder(orderId, changes)).pipe(
+					map(() => patchOrderSuccess({ orderId, changes })),
+					catchError((error) => of(patchOrderFailure({ orderId, changes, error: error.message })))
+				)
+			)
 		)
 	);
 }

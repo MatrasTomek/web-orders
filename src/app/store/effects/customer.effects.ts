@@ -15,6 +15,9 @@ import {
 	deleteCustomer,
 	deleteCustomerSuccess,
 	deleteCustomerFailure,
+	patchCustomer,
+	patchCustomerSuccess,
+	patchCustomerFailure,
 } from '../actions/customer.actions';
 import { Injectable } from '@angular/core';
 import ICustomer from 'src/app/models/customer.model';
@@ -70,6 +73,18 @@ export class CustomerEffects {
 					catchError((error) => of(deleteCustomerFailure({ error: error.message })))
 				);
 			})
+		)
+	);
+
+	patchCustomer$ = createEffect(() =>
+		this.actions$.pipe(
+			ofType(patchCustomer),
+			mergeMap(({ customerId, changes }) =>
+				from(this.customerService.patchCustomer(customerId, changes)).pipe(
+					map(() => patchCustomerSuccess({ customerId, changes })),
+					catchError((error) => of(patchCustomerFailure({ customerId, changes, error: error.message })))
+				)
+			)
 		)
 	);
 }

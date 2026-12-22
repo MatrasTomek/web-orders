@@ -1,4 +1,5 @@
 import { createReducer, on } from '@ngrx/store';
+import { finishWrite, mergeSaved, PendingWrites, Records, startWrite } from '../../utils/pending-writes';
 import {
 	loadOrders,
 	loadOrdersSuccess,
@@ -12,20 +13,29 @@ import {
 	deleteOrder,
 	deleteOrderSuccess,
 	deleteOrderFailure,
+	patchOrder,
+	patchOrderSuccess,
+	patchOrderFailure,
 } from '../actions/order.actions';
 import { IOrder } from '../../models/order.model';
 
 export interface OrderState {
 	orders: IOrder[];
+	pending: PendingWrites;
 	error: string | null;
 	loading: boolean;
 }
 
 export const initialState: OrderState = {
 	orders: [],
+	pending: {},
 	error: null,
 	loading: false,
 };
+
+const records = ({ orders, pending }: OrderState): Records<IOrder> => ({ items: orders, pending });
+
+const withRecords = (state: OrderState, { items, pending }: Records<IOrder>): OrderState => ({ ...state, orders: items, pending });
 
 export const orderReducer = createReducer(
 	initialState,
@@ -40,11 +50,7 @@ export const orderReducer = createReducer(
 	})),
 	on(addOrderFailure, (state, { error }) => ({ ...state, error, loading: false })),
 	on(editOrder, (state) => ({ ...state, loading: true })),
-	on(editOrderSuccess, (state, { orderId, order }) => ({
-		...state,
-		orders: state.orders.map((c) => (c.id === orderId ? order : c)),
-		loading: false,
-	})),
+	on(editOrderSuccess, (state, { orderId, order }) => ({ ...withRecords(state, mergeSaved(records(state), orderId, order)), loading: false })),
 	on(editOrderFailure, (state, { error }) => ({ ...state, error, loading: false })),
 	on(deleteOrder, (state) => ({ ...state, loading: true })),
 	on(deleteOrderSuccess, (state, { orderId }) => ({
@@ -52,5 +58,11 @@ export const orderReducer = createReducer(
 		orders: state.orders.filter((c) => c.id !== orderId),
 		loading: false,
 	})),
-	on(deleteOrderFailure, (state, { error }) => ({ ...state, error, loading: false }))
+	on(deleteOrderFailure, (state, { error }) => ({ ...state, error, loading: false })),
+	on(patchOrder, (state, { orderId, changes }) => withRecords(state, startWrite(records(state), orderId, changes))),
+	on(patchOrderSuccess, (state, { orderId, changes }) => withRecords(state, finishWrite(records(state), orderId, changes, true))),
+	on(patchOrderFailure, (state, { orderId, changes, error }) => ({
+		...withRecords(state, finishWrite(records(state), orderId, changes, false)),
+		error,
+	}))
 );

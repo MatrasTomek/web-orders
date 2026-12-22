@@ -1,16 +1,18 @@
-import { Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
+import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
+import { defer, EMPTY, filter, map, merge, Observable, switchMap, take } from 'rxjs';
 import { IOrder, STANDALONE_CARRIER_NAME } from '../models/order.model';
 import { ModalService } from '../services/modal.service';
 import { DocumentService } from '../services/document.service';
-import { editOrder } from '../store/actions/order.actions';
+import { patchOrder, patchOrderFailure, patchOrderSuccess } from '../store/actions/order.actions';
 
 @Component({
 	selector: 'app-docs-modal',
 	templateUrl: './docs-modal.component.html',
 	styleUrls: ['./docs-modal.component.scss'],
 })
-export class DocsModalComponent implements OnInit, OnDestroy {
+export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 	@Input() activeOrder: IOrder | null = null;
 
 	readonly standaloneCarrierName = STANDALONE_CARRIER_NAME;
@@ -20,15 +22,28 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 	errorMessage = '';
 	successMessage = '';
 	showUploadView = false;
+	/** Failure of an upload whose order is no longer on screen: the modal was closed or shows another order. */
+	backgroundError = '';
 
 	constructor(
 		public modal: ModalService,
 		private store: Store,
 		public documentService: DocumentService,
+		private actions$: Actions,
 	) {}
 
 	ngOnInit(): void {
 		this.modal.register('docsModal');
+	}
+
+	ngOnChanges({ activeOrder }: SimpleChanges): void {
+		// The result of an upload concerns only the order it was made for.
+		if (activeOrder && activeOrder.previousValue?.id !== activeOrder.currentValue?.id) {
+			this.errorMessage = '';
+			this.successMessage = '';
+			this.selectedFile = null;
+			this.showUploadView = false;
+		}
 	}
 
 	ngOnDestroy(): void {
@@ -44,39 +59,67 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 		if (input.files && input.files.length > 0) {
 			this.selectedFile = input.files[0];
 			this.errorMessage = '';
+			// Otherwise the browser reports no change when the same file is chosen again.
+			input.value = '';
 		}
 	}
 
 	upload(): void {
 		// Dokument bez zlecenia dodaje osobny modal (addDocOnlyModal) — tu zawsze
 		// mamy zlecenie, do którego plik jest podpinany.
-		if (!this.selectedFile || !this.activeOrder) return;
+		const order = this.activeOrder;
+		if (!this.selectedFile || !order) return;
 
-		const carrierName = this.activeOrder.carrierDetails?.name || this.standaloneCarrierName;
-		const unloadDate = this.activeOrder.orderDetails?.unloadDate;
+		const carrierName = order.carrierDetails?.name || this.standaloneCarrierName;
 
 		this.isUploading = true;
 		this.errorMessage = '';
 		this.successMessage = '';
+		this.backgroundError = '';
 
-		this.documentService.uploadDocument(this.selectedFile, carrierName, unloadDate).subscribe({
-			next: (response) => {
-				this.store.dispatch(
-					editOrder({
-						orderId: this.activeOrder!.id!,
-						order: { ...this.activeOrder!, documentUrl: response.url },
-					}),
-				);
-				this.successMessage = 'Dokument został przesłany pomyślnie.';
-				this.isUploading = false;
-				this.selectedFile = null;
-				this.showUploadView = false;
-			},
-			error: () => {
-				this.errorMessage = 'Błąd podczas przesyłania pliku. Spróbuj ponownie.';
-				this.isUploading = false;
-			},
+		const file = this.selectedFile;
+		// `defer` turns an exception, e.g. for a missing unloading date, into an error handled below.
+		defer(() => this.documentService.uploadDocument(file, carrierName, order.orderDetails?.unloadDate))
+			.pipe(switchMap(({ url }) => this.saveUrl(order.id!, url)))
+			.subscribe({
+				next: (saved) =>
+					this.finishUpload(order, saved ? '' : 'Plik został przesłany, ale nie udało się zapisać go w zleceniu. Spróbuj ponownie.'),
+				error: () => this.finishUpload(order, 'Błąd podczas przesyłania pliku. Spróbuj ponownie.'),
+			});
+	}
+
+	/** Emits once whether the address has been saved in the order. */
+	private saveUrl(orderId: string, documentUrl: string): Observable<boolean> {
+		const answer$ = this.actions$.pipe(
+			ofType(patchOrderSuccess, patchOrderFailure),
+			filter((action) => action.orderId === orderId && action.changes['documentUrl'] === documentUrl),
+			map(({ type }) => type === patchOrderSuccess.type),
+		);
+		const save$ = defer(() => {
+			this.store.dispatch(patchOrder({ orderId, changes: { documentUrl } }));
+			return EMPTY;
 		});
+		return merge(answer$, save$).pipe(take(1));
+	}
+
+	private finishUpload(order: IOrder, error: string): void {
+		this.isUploading = false;
+		const isActive = this.activeOrder?.id === order.id;
+		if (isActive && !error) {
+			this.successMessage = 'Dokument został przesłany pomyślnie.';
+			this.selectedFile = null;
+			this.showUploadView = false;
+		} else if (isActive && this.modal.isModalOpen('docsModal')) {
+			this.errorMessage = error;
+		} else if (error) {
+			this.backgroundError = `${this.describe(order)}: ${error}`;
+		}
+	}
+
+	/** Documents without an order have no number, and the documents table does not show it either. */
+	private describe({ orderNumber, carrierDetails, orderDetails }: IOrder): string {
+		const route = [orderDetails?.loadPlace, orderDetails?.unloadPlace].filter(Boolean).join(' – ');
+		return ['Zlecenie', orderNumber, carrierDetails?.name, route].filter(Boolean).join(', ').replace(', ', ' ');
 	}
 
 	openInNewTab(): void {

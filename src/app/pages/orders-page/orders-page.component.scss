@@ -18,6 +18,16 @@
     }
   }
 
+  .margin {
+    white-space: nowrap;
+
+    &--loss {
+      padding: 0.15rem 0.35rem;
+      background: $warningMid;
+      border-radius: $primeBorderRadius;
+    }
+  }
+
   // Układ 2 (desktop): karty ukryte, widoczna tabela — stan bez zmian.
   .orders-cards {
     display: none;

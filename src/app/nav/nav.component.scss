@@ -37,4 +37,17 @@
       }
     }
   }
+
+  // Układ 1: linki zawijają się do kolejnych wierszy zamiast wychodzić poza ekran.
+  @include layout-mobile {
+    height: auto;
+    min-height: $navComponentHeight;
+    padding: 0.75rem 1rem;
+
+    ul {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      row-gap: 0.5rem;
+    }
+  }
 }

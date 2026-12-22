@@ -1,0 +1,55 @@
+<div
+	#view
+	class="cell-view"
+	[class.cell-view--editing]="editing"
+	[class.cell-view--multiline]="type === 'multiline'"
+	role="button"
+	tabindex="0"
+	title="Kliknij, aby edytować"
+	(click)="open()"
+	(keydown.enter)="open($event)"
+	(keydown.space)="open($event)"
+	(keydown.f2)="open($event)"
+>
+	<ng-content></ng-content>
+	<span class="cell-view__hint">Edytuj: {{ label }}</span>
+</div>
+
+<div *ngIf="editing" class="cell-overlay" [ngSwitch]="type">
+	<select
+		*ngSwitchCase="'select'"
+		#editor
+		class="cell-editor"
+		[attr.aria-label]="label"
+		(keydown)="onEditorKeydown($event)"
+		(blur)="onEditorBlur()"
+	>
+		<option *ngFor="let option of options" [value]="option.value">{{ option.label }}</option>
+	</select>
+	<textarea
+		*ngSwitchCase="'multiline'"
+		#editor
+		class="cell-editor"
+		rows="4"
+		title="Shift+Enter: nowa linia"
+		[attr.aria-label]="label"
+		[attr.aria-invalid]="!!error"
+		[attr.aria-describedby]="error ? errorId : null"
+		(keydown)="onEditorKeydown($event)"
+		(blur)="onEditorBlur()"
+	></textarea>
+	<input
+		*ngSwitchDefault
+		#editor
+		class="cell-editor"
+		autocomplete="off"
+		[type]="type === 'date' ? 'date' : 'text'"
+		[attr.inputmode]="type === 'amount' ? 'decimal' : type === 'integer' ? 'numeric' : null"
+		[attr.aria-label]="label"
+		[attr.aria-invalid]="!!error"
+		[attr.aria-describedby]="error ? errorId : null"
+		(keydown)="onEditorKeydown($event)"
+		(blur)="onEditorBlur()"
+	/>
+	<div *ngIf="error" class="cell-error" role="alert" [id]="errorId">{{ error }}</div>
+</div>

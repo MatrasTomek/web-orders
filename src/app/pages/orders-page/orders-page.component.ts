@@ -1,85 +1,112 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
+import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { Table } from 'primeng/table';
-import { Observable } from 'rxjs';
+import { Observable, Subject, takeUntil } from 'rxjs';
 import { IOrder, isStandaloneDocumentOrder } from 'src/app/models/order.model';
 import { ModalService } from 'src/app/services/modal.service';
-import { OrderService } from 'src/app/services/order.service';
-import { deleteOrder, loadOrders } from 'src/app/store/actions/order.actions';
+import { CellOption } from 'src/app/shared/editable-cell/editable-cell.component';
+import { deleteOrder, loadOrders, patchOrder } from 'src/app/store/actions/order.actions';
+import { loadSettings, loadSettingsFailure } from 'src/app/store/actions/settings.actions';
 import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
+import { selectMarginPercent } from 'src/app/store/selectors/settings.selectors';
+import { formatCents, formatPercent, toCents } from 'src/app/utils/money';
+import { getPath } from 'src/app/utils/object-path';
+import { freightAmount, FreightField, freightText, orderCurrency, orderFinance } from 'src/app/utils/order-finance';
+import { syncRows } from 'src/app/utils/sync-rows';
+import { cellType, changesFor, editorValue, OrderColumn, ORDER_COLUMNS } from './order-columns';
 
 @Component({
 	selector: 'app-orders-page',
 	templateUrl: './orders-page.component.html',
 	styleUrls: ['./orders-page.component.scss'],
 })
-export class OrdersPageComponent implements OnInit {
+export class OrdersPageComponent implements OnInit, OnDestroy {
 	@ViewChild('ordersTb') ordersTable!: Table;
 
 	constructor(
 		public modal: ModalService,
 		private router: Router,
 		private store: Store,
+		private actions$: Actions,
 	) {}
 
 	orders$: Observable<IOrder[]> = this.store.select(selectAllOrders);
-	cols: any[] = [];
+	cols: OrderColumn[] = ORDER_COLUMNS;
 	ordersList: IOrder[] = [];
-	selectedColumns: any[] = [];
+	selectedColumns: OrderColumn[] = [];
 	activeOrder: IOrder | null = null;
 	activeOrderId: string | undefined = undefined;
 	confirmationMessage: string = '';
 	fieldsArray: string[] = [];
 	cardSearchTerm: string = '';
+	marginPercent: number | null = null;
+	percentFailed = false;
+
+	readonly currencyOptions: CellOption[] = ['PLN', 'EUR'].map((value) => ({ value, label: value }));
+	readonly cellType = cellType;
+	readonly formatPercent = formatPercent;
+	readonly editorValue = editorValue;
+
+	private destroy$ = new Subject<void>();
 
 	ngOnInit() {
-		this.orders$.subscribe((orders) => {
+		this.orders$.pipe(takeUntil(this.destroy$)).subscribe((orders) => {
 			if (!orders || orders.length === 0) {
 				this.store.dispatch(loadOrders());
 			} else {
-				this.ordersList = orders.filter((order) => !isStandaloneDocumentOrder(order));
+				this.ordersList = syncRows(
+					this.ordersList,
+					orders.filter((order) => !isStandaloneDocumentOrder(order)),
+				);
+				this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
 			}
 		});
 
-		this.cols = [
-			{ field: 'orderNumber', header: 'Numer', selected: true, width: '10rem' },
-			{ field: 'carrierDetails.name', header: 'Przewoźnik', selected: true },
-			{ field: 'carrierDetails.adress', header: 'Adres przewoźnika' },
-			{ field: 'carrierDetails.phone', header: 'Telefon przewoźnika' },
-			{ field: 'carrierDetails.vat', header: 'VAT przewoźnika' },
-			{ field: 'carrierDetails.email', header: 'eMail przewoźnika' },
-			{ field: 'clientDetails.name', header: 'Klient' },
-			{ field: 'clientDetails.adress', header: 'Adres klienta' },
-			{ field: 'clientDetails.phone', header: 'Telefon klienta' },
-			{ field: 'clientDetails.vat', header: 'VAT klienta' },
-			{ field: 'clientDetails.email', header: 'eMail klienta' },
-			{ field: 'orderDetails.loadDate', header: 'Data załadunku' },
-			{ field: 'orderDetails.loadHrs', header: 'Godzina załadunku' },
-			{ field: 'orderDetails.loadPlace', header: 'Miejsce załadunku' },
-			{ field: 'orderDetails.loadAddress', header: 'Adres załadunku' },
-			{ field: 'orderDetails.unloadDate', header: 'Data rozładunku' },
-			{ field: 'orderDetails.unloadHrs', header: 'Godzina rozładunku' },
-			{ field: 'orderDetails.unloadPlace', header: 'Miejsce rozładunku' },
-			{ field: 'orderDetails.unloadAddress', header: 'Adres rozładunku' },
-			{ field: 'orderDetails.dimension', header: 'Ilość', selected: true },
-			{ field: 'orderDetails.weight', header: 'Waga', selected: true, width: '10rem' },
-			{ field: 'orderDetails.goods', header: 'Towar' },
-			{ field: 'orderDetails.driver', header: 'Kierowca' },
-			{ field: 'orderDetails.truck', header: 'Samochód' },
-			{ field: 'conditions.adrDetails', header: 'Adr wymagania' },
-			{ field: 'conditions.frigoDetails', header: 'Chłodnia wymagania' },
-			{ field: 'conditions.fixDetails', header: 'Czas tranzytu' },
-			{ field: 'conditions.isFrachtPln', header: 'Waluta', hidden: true },
-			{ field: 'conditions.customerFreight', header: 'Fracht klienta', selected: true },
-			{ field: 'conditions.customerTerm', header: 'Termin klienta' },
-			{ field: 'conditions.carrierFreight', header: 'Fracht przewoźnika', selected: true },
-			{ field: 'conditions.carrierTerm', header: 'Termin przewoźnika' },
-			{ field: 'conditions.description', header: 'Dodatkowy opis' },
-		];
+		this.store
+			.select(selectMarginPercent)
+			.pipe(takeUntil(this.destroy$))
+			.subscribe((percent) => (this.marginPercent = percent));
+
+		this.actions$
+			.pipe(ofType(loadSettingsFailure), takeUntil(this.destroy$))
+			.subscribe(() => (this.percentFailed = true));
+
+		this.store.dispatch(loadSettings());
 
 		this.selectedColumns = this.cols.filter((col) => col.selected);
 		this.fieldsArray = this.cols.filter((col) => !col.hidden).map((col) => col.field);
+	}
+
+	ngOnDestroy() {
+		this.destroy$.next();
+		this.destroy$.complete();
+	}
+
+	saveCell(order: IOrder, column: OrderColumn, value: string) {
+		this.store.dispatch(patchOrder({ orderId: order.id!, changes: changesFor(order, column, value) }));
+	}
+
+	trackById(_: number, order: IOrder) {
+		return order.id;
+	}
+
+	formatFreight(order: IOrder, field: string): string {
+		const amount = freightAmount(order, field.split('.')[1] as FreightField);
+		return amount === null ? getPath(order, field) || '—' : this.withCurrency(toCents(amount), order);
+	}
+
+	margin(order: IOrder): number | null {
+		return orderFinance(order, this.marginPercent).margin;
+	}
+
+	withCurrency(cents: number | null, order: IOrder): string {
+		return cents === null ? '—' : `${formatCents(cents)} ${orderCurrency(order)}`;
+	}
+
+	currency(order: IOrder): string {
+		return orderCurrency(order);
 	}
 
 	openAddModal($event: Event) {
@@ -141,12 +168,6 @@ export class OrdersPageComponent implements OnInit {
 
 	resolveField(obj: any, path: string) {
 		return path.split('.').reduce((o, i) => (o ? o[i] : null), obj);
-	}
-
-	combineFields(order: any, field: string, curr: any): string {
-		const value = this.resolveField(order, field);
-		const currency = this.resolveField(order, curr);
-		return `${value} ${currency ? 'PLN' : 'EUR'}`;
 	}
 
 	showOrder($event: Event, order: IOrder) {
@@ -280,7 +301,7 @@ export class OrdersPageComponent implements OnInit {
 							<div><strong>Pojazd:</strong> ${escapeHtml(order.orderDetails?.truck ?? '-')}</div>
 						</div>
 						<div class="box meta">
-							<div><strong>Fracht:</strong> ${escapeHtml(order.conditions?.carrierFreight ?? '-')} ${order.conditions?.isFrachtPln ? 'PLN' : 'EUR'}</div>
+							<div><strong>Fracht:</strong> ${escapeHtml(freightText(order, 'carrierFreight'))}</div>
 							<div><strong>Termin płatności:</strong> ${escapeHtml(order.conditions?.carrierTerm ?? '-')} dni</div>
 						</div>
 					</div>
@@ -364,6 +385,10 @@ export class OrdersPageComponent implements OnInit {
 
 				return order * (aNum - bNum);
 			});
+		} else if (field === 'margin' || field === 'conditions.customerFreight' || field === 'conditions.carrierFreight') {
+			// Freights are stored as text, so they have to be compared as numbers. Missing ones count as the lowest.
+			const amount = (item: IOrder) => (field === 'margin' ? this.margin(item) : freightAmount(item, field.split('.')[1] as FreightField)) ?? -Number.MAX_VALUE;
+			return data.sort((a: IOrder, b: IOrder) => order * (amount(a) - amount(b)));
 		} else {
 			return data.sort((a: any, b: any) => {
 				const aValue = this.getNestedValue(a, field);

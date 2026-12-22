@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { AngularFirestore, AngularFirestoreCollection, DocumentReference } from '@angular/fire/compat/firestore';
 import ICustomer from '../models/customer.model';
+import { FieldChanges } from '../utils/object-path';
 import { firstValueFrom, map, Observable } from 'rxjs';
 
 @Injectable({
@@ -48,6 +49,11 @@ export class CustomerService {
 			phone: customer.phone,
 			vat: customer.vat,
 		});
+	}
+
+	/** Writes only the given fields. */
+	public async patchCustomer(id: string, changes: FieldChanges) {
+		return this.customerCollection.doc(id).update(changes as Partial<ICustomer>);
 	}
 
 	// Temporaty fn to gest customer by vat

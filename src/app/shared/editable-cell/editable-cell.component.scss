@@ -1,0 +1,75 @@
+@import 'mixins';
+
+:host {
+	display: block;
+	position: relative;
+}
+
+.cell-view {
+	// An empty value still needs an area to click.
+	min-height: 1.75rem;
+	padding: 0.15rem 0.35rem;
+	margin: 0 -0.35rem;
+	border: 1px dashed transparent;
+	border-radius: $primeBorderRadius;
+	cursor: text;
+	overflow-wrap: anywhere;
+
+	&:hover,
+	&:focus-visible {
+		border-color: $contentColor;
+		outline: none;
+	}
+
+	// Still takes up its place, so that opening and closing the editor does not move the table under the cursor.
+	&--editing {
+		visibility: hidden;
+	}
+
+	&--multiline {
+		white-space: pre-line;
+	}
+
+	// Visible to screen readers only.
+	&__hint {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+.cell-overlay {
+	position: absolute;
+	z-index: 1;
+	top: -0.15rem;
+	left: -0.35rem;
+	width: calc(100% + 0.7rem);
+	min-width: 8rem;
+}
+
+.cell-editor {
+	width: 100%;
+	padding: 0.35rem;
+	font: inherit;
+	color: $contentColor;
+	background: $elementsBgColor;
+	border: 1px solid $hoverLinkColor;
+	border-radius: $primeBorderRadius;
+	color-scheme: dark;
+
+	&[aria-invalid='true'] {
+		border-color: $warningLite;
+	}
+}
+
+.cell-error {
+	margin-top: 0.25rem;
+	padding: 0.15rem 0.35rem;
+	font-size: $xxs-fz;
+	color: $darkContentColor;
+	background: $warningLite;
+	border-radius: $primeBorderRadius;
+}

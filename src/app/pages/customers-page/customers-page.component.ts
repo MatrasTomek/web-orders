@@ -1,18 +1,28 @@
-import { Component, Input, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { selectAllCustomers } from 'src/app/store/selectors/customer.selectors';
-import { deleteCustomer, loadCustomers } from '../../store/actions/customer.actions';
-import { Observable } from 'rxjs';
+import { deleteCustomer, loadCustomers, patchCustomer } from '../../store/actions/customer.actions';
+import { Observable, Subject, takeUntil } from 'rxjs';
 import { ModalService } from 'src/app/services/modal.service';
 import { Table } from 'primeng/table';
 import ICustomer from 'src/app/models/customer.model';
+import { CellValidator } from 'src/app/shared/editable-cell/editable-cell.component';
+import { formValidator } from 'src/app/utils/cell-validators';
+import { syncRows } from 'src/app/utils/sync-rows';
+
+interface CustomerColumn {
+	field: 'name' | 'vat' | 'adress' | 'email' | 'phone';
+	header: string;
+	validator: CellValidator;
+}
 
 @Component({
 	selector: 'app-customers-page',
 	templateUrl: './customers-page.component.html',
 	styleUrls: ['./customers-page.component.scss'],
 })
-export class CustomersPageComponent {
+export class CustomersPageComponent implements OnInit, OnDestroy {
 	@ViewChild('customersTb') customersTable!: Table;
 
 	constructor(public modal: ModalService, private store: Store) {}
@@ -24,14 +34,38 @@ export class CustomersPageComponent {
 	confirmationMessage: string = '';
 	cardSearchTerm: string = '';
 
+	// The same rules as in the customer form.
+	readonly columns: CustomerColumn[] = [
+		{ field: 'name', header: 'Nazwa', validator: formValidator('Minimum 3 znaki', Validators.required, Validators.minLength(3)) },
+		{ field: 'vat', header: 'Nip', validator: formValidator('Minimum 10 znaków', Validators.required, Validators.minLength(10)) },
+		{ field: 'adress', header: 'Adres', validator: formValidator('Minimum 3 znaki', Validators.required, Validators.minLength(3)) },
+		{ field: 'email', header: 'eMail', validator: formValidator('Niepoprawny adres email', Validators.email) },
+		{ field: 'phone', header: 'Telefon', validator: formValidator('Minimum 9 znaków', Validators.minLength(9)) },
+	];
+
+	private destroy$ = new Subject<void>();
+
 	ngOnInit() {
-		this.customers$.subscribe((customers) => {
+		this.customers$.pipe(takeUntil(this.destroy$)).subscribe((customers) => {
 			if (!customers || customers.length === 0) {
 				this.store.dispatch(loadCustomers());
 			} else {
-				this.customersList = [...customers];
+				this.customersList = syncRows(this.customersList, customers);
 			}
 		});
+	}
+
+	ngOnDestroy() {
+		this.destroy$.next();
+		this.destroy$.complete();
+	}
+
+	saveCell(customer: ICustomer, { field }: CustomerColumn, value: string) {
+		this.store.dispatch(patchCustomer({ customerId: customer.id!, changes: { [field]: value } }));
+	}
+
+	trackById(_: number, customer: ICustomer) {
+		return customer.id;
 	}
 
 	// Wyszukiwarka dla widoku kart (układ 1) — filtr po stronie klienta.
@@ -67,7 +101,8 @@ export class CustomersPageComponent {
 
 	editCustomer($event: Event, customer: ICustomer) {
 		$event.preventDefault();
-		this.activeCustomer = customer;
+		// Rows are updated in place; a copy makes the modal notice values edited in the table since it was last opened.
+		this.activeCustomer = { ...customer };
 		this.modal.toggleModal('editCustomer');
 	}
 

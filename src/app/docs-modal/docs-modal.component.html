@@ -57,3 +57,6 @@
 		<button pButton type="button" label="Zamknij" class="p-button-text ml-2" (click)="close()"></button>
 	</div>
 </app-modal>
+<app-alert *ngIf="backgroundError" color="warning">
+	{{ backgroundError }} <button type="button" class="p-link" (click)="backgroundError = ''">Zamknij</button>
+</app-alert>

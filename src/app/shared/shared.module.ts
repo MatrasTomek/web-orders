@@ -8,11 +8,12 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TooltipModule } from 'primeng/tooltip';
 import { AlertComponent } from './alert/alert.component';
 import { TruncateTextModule } from './truncate-text/truncated-text.module';
+import { EditableCellComponent } from './editable-cell/editable-cell.component';
 
 @NgModule({
-	declarations: [InputComponent, ModalComponent, AlertComponent],
+	declarations: [InputComponent, ModalComponent, AlertComponent, EditableCellComponent],
 	imports: [CommonModule, ReactiveFormsModule, FormsModule, NgxMaskDirective, InputTextModule, TooltipModule, TruncateTextModule],
-	exports: [InputComponent, ModalComponent, AlertComponent],
+	exports: [InputComponent, ModalComponent, AlertComponent, EditableCellComponent],
 	providers: [provideEnvironmentNgxMask()],
 })
 export class SharedModule {}
