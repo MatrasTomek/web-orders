@@ -3,10 +3,11 @@ import { AbstractControl, FormControl, ValidationErrors, Validators } from '@ang
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { filter, take } from 'rxjs';
-import { IOrder, STANDALONE_CARRIER_NAME } from '../models/order.model';
+import { IDocumentRecord } from '../models/document-record.model';
+import { STANDALONE_CARRIER_NAME } from '../models/order.model';
 import { ModalService } from '../services/modal.service';
 import { DocumentService } from '../services/document.service';
-import { addOrder, addOrderFailure, addOrderSuccess } from '../store/actions/order.actions';
+import { addDocument, addDocumentFailure, addDocumentSuccess } from '../store/actions/document.actions';
 
 // Samo `required` przepuszcza ciąg spacji — trasa musi mieć realną treść.
 // Zwracamy klucz `required`, żeby app-input pokazał istniejący komunikat.
@@ -73,25 +74,19 @@ export class AddDocOnlyModalComponent implements OnInit, OnDestroy {
 		this.successMessage = '';
 
 		// Taken now, because closing the modal during the upload clears the form.
-		const order: IOrder = {
+		const document: IDocumentRecord = {
 			isDocOnly: true,
-			clientDetails: { adress: '', name: '', vat: '' },
-			carrierDetails: { adress: '', name: STANDALONE_CARRIER_NAME, vat: '' },
+			carrierDetails: { name: STANDALONE_CARRIER_NAME },
 			orderDetails: {
 				loadDate: this.loadDate.value?.getTime() ?? null,
-				loadHrs: '',
 				loadPlace: this.route.value!.trim(),
-				loadAddress: '',
 				unloadDate: this.unloadDate.value!.getTime(),
-				unloadHrs: '',
 				unloadPlace: '',
-				unloadAddress: '',
 			},
-			conditions: { customerTerm: '', customerFreight: '', carrierTerm: '', carrierFreight: '' },
 		};
 
 		this.documentService.uploadDocument(this.selectedFile!, STANDALONE_CARRIER_NAME, this.unloadDate.value).subscribe({
-			next: ({ url }) => this.save({ ...order, documentUrl: url }),
+			next: ({ url }) => this.save({ ...document, documentUrl: url }),
 			error: () => {
 				this.errorMessage = 'Błąd podczas przesyłania pliku. Spróbuj ponownie.';
 				this.isUploading = false;
@@ -99,23 +94,23 @@ export class AddDocOnlyModalComponent implements OnInit, OnDestroy {
 		});
 	}
 
-	private save(order: IOrder): void {
+	private save(document: IDocumentRecord): void {
 		this.actions$
 			.pipe(
-				ofType(addOrderSuccess, addOrderFailure),
-				filter((action) => action.order?.documentUrl === order.documentUrl),
+				ofType(addDocumentSuccess, addDocumentFailure),
+				filter((action) => action.document.documentUrl === document.documentUrl),
 				take(1),
 			)
 			.subscribe(({ type }) => {
 				this.isUploading = false;
-				if (type === addOrderFailure.type) {
+				if (type === addDocumentFailure.type) {
 					this.errorMessage = 'Plik został przesłany, ale nie udało się go zapisać. Spróbuj ponownie.';
 				} else if (this.modal.isModalOpen('addDocOnlyModal')) {
 					this.successMessage = 'Dokument został dodany pomyślnie.';
 					this.resetForm();
 				}
 			});
-		this.store.dispatch(addOrder({ Order: order }));
+		this.store.dispatch(addDocument({ document }));
 	}
 
 	resetForm(): void {

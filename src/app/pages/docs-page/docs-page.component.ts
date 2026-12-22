@@ -2,12 +2,13 @@ import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { AngularFireAuth } from '@angular/fire/compat/auth';
 import { Store } from '@ngrx/store';
 import { Table } from 'primeng/table';
-import { filter, Observable, Subject, take, takeUntil } from 'rxjs';
-import { IOrder, STANDALONE_CARRIER_NAME } from 'src/app/models/order.model';
+import { Observable, Subject, takeUntil } from 'rxjs';
+import { IDocumentRecord } from 'src/app/models/document-record.model';
+import { STANDALONE_CARRIER_NAME } from 'src/app/models/order.model';
 import { AuthService } from 'src/app/services/auth.service';
 import { ModalService } from 'src/app/services/modal.service';
-import { loadOrders } from 'src/app/store/actions/order.actions';
-import { selectAllOrders, selectOrdersLoaded, selectOrdersLoadFailed } from 'src/app/store/selectors/order.selectors';
+import { loadDocuments } from 'src/app/store/actions/document.actions';
+import { selectAllDocuments, selectDocumentsLoadFailed } from 'src/app/store/selectors/document.selectors';
 
 @Component({
 	selector: 'app-docs-page',
@@ -30,9 +31,9 @@ export class DocsPageComponent implements OnInit, OnDestroy {
 		private store: Store,
 	) {}
 
-	orders$: Observable<IOrder[]> = this.store.select(selectAllOrders);
-	ordersList: IOrder[] = [];
-	activeOrder: IOrder | null = null;
+	orders$: Observable<IDocumentRecord[]> = this.store.select(selectAllDocuments);
+	ordersList: IDocumentRecord[] = [];
+	activeOrder: IDocumentRecord | null = null;
 	fieldsArray: string[] = [
 		'carrierDetails.name',
 		'orderDetails.loadPlace',
@@ -41,7 +42,7 @@ export class DocsPageComponent implements OnInit, OnDestroy {
 		'orderDetails.unloadDate',
 	];
 
-	readonly loadFailed$: Observable<boolean> = this.store.select(selectOrdersLoadFailed);
+	readonly loadFailed$: Observable<boolean> = this.store.select(selectDocumentsLoadFailed);
 	private destroy$ = new Subject<void>();
 
 	ngOnInit() {
@@ -54,17 +55,12 @@ export class DocsPageComponent implements OnInit, OnDestroy {
 			// The modal must show the new document after a replacement.
 			this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
 		});
-		this.store
-			.select(selectOrdersLoaded)
-			.pipe(
-				take(1),
-				filter((loaded) => !loaded),
-			)
-			.subscribe(() => this.load());
+		// Always, because the records change together with the orders.
+		this.load();
 	}
 
 	load() {
-		this.store.dispatch(loadOrders());
+		this.store.dispatch(loadDocuments());
 	}
 
 	ngOnDestroy() {
@@ -100,7 +96,7 @@ export class DocsPageComponent implements OnInit, OnDestroy {
 		}
 	}
 
-	openDocsModal($event: Event, order: IOrder) {
+	openDocsModal($event: Event, order: IDocumentRecord) {
 		$event.preventDefault();
 		this.activeOrder = order;
 		this.modal.toggleModal('docsModal');
@@ -136,7 +132,7 @@ export class DocsPageComponent implements OnInit, OnDestroy {
 		return path.split('.').reduce((acc, key) => acc && acc[key], obj);
 	}
 
-	formatRoute(order: IOrder): string {
+	formatRoute(order: IDocumentRecord): string {
 		const loadPlace = order?.orderDetails?.loadPlace?.trim() || '';
 		const unloadPlace = order?.orderDetails?.unloadPlace?.trim() || '';
 

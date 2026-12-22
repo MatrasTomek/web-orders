@@ -13,6 +13,7 @@ import {
 	editCustomerFailure,
 	patchCustomerFailure,
 } from './store/actions/customer.actions';
+import { addDocument, addDocumentFailure, attachDocument, attachDocumentFailure } from './store/actions/document.actions';
 import {
 	addOrder,
 	addOrderFailure,
@@ -31,12 +32,16 @@ const FAILURE_MESSAGES: Record<string, string> = {
 	[addCustomerFailure.type]: 'Nie udało się dodać klienta. Spróbuj jeszcze raz.',
 	[editCustomerFailure.type]: 'Nie udało się zapisać zmian klienta. Spróbuj jeszcze raz.',
 	[deleteCustomerFailure.type]: 'Nie udało się usunąć klienta. Spróbuj jeszcze raz.',
+	[addDocumentFailure.type]: 'Nie udało się zapisać dokumentu. Spróbuj jeszcze raz.',
+	[attachDocumentFailure.type]: 'Nie udało się zapisać dokumentu. Spróbuj jeszcze raz.',
 	[patchOrderFailure.type]: 'Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.',
 	[patchCustomerFailure.type]: 'Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.',
 };
 
 /** A new attempt removes the message about the previous one. */
-const ATTEMPTS: string[] = [addOrder, editOrder, deleteOrder, addCustomer, editCustomer, deleteCustomer].map(({ type }) => type);
+const ATTEMPTS: string[] = [addOrder, editOrder, deleteOrder, addCustomer, editCustomer, deleteCustomer, addDocument, attachDocument].map(
+	({ type }) => type,
+);
 
 @Component({
 	selector: 'app-root',
@@ -51,12 +56,7 @@ export class AppComponent {
 	readonly failureMessage$: Observable<string> = this.actions$.pipe(
 		filter(({ type }: Action) => type in FAILURE_MESSAGES || ATTEMPTS.includes(type)),
 		map(({ type }) => FAILURE_MESSAGES[type] ?? ''),
-		switchMap((message) =>
-			merge(
-				timer(0).pipe(map(() => message)),
-				timer(6000).pipe(map(() => '')),
-			),
-		),
+		switchMap((message) => merge(timer(0).pipe(map(() => message)), timer(6000).pipe(map(() => '')))),
 	);
 
 	constructor(
@@ -74,7 +74,7 @@ export class AppComponent {
 	}
 
 	showsPage(access: Access): boolean {
-		return access === 'full' || (access !== 'pending' && this.isDocsRoute());
+		return access === 'full' || ((access === 'docs' || access === 'none') && this.isDocsRoute());
 	}
 
 	isDocsRoute(): boolean {

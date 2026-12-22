@@ -12,6 +12,7 @@ describe('guards', () => {
 		expect(await result(new AuthGuard(auth('pending', 'full'), router))).toBe(true);
 		expect(await result(new AuthGuard(auth('pending', 'docs'), router))).toBe('/docs' as any);
 		expect(await result(new AuthGuard(auth('none'), router))).toBe('/' as any);
+		expect(await result(new AuthGuard(auth('pending', 'blocked'), router))).toBe('/' as any);
 	});
 
 	it('DocsModeGuard keeps only documents-only users away', async () => {

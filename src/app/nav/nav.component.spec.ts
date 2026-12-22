@@ -20,7 +20,7 @@ describe('NavComponent', () => {
 		expect(links(true)).toEqual(['Dodaj zlecenie', 'Zlecenia', 'Klienci', 'Zestawienia', 'Ustawienia', 'Wyloguj', 'About']);
 	});
 
-	it('offers a visitor the documents and an account', () => {
-		expect(links(false)).toEqual(['Dokumenty', 'Rejestracja', 'About']);
+	it('offers a visitor only the documents, and no registration', () => {
+		expect(links(false)).toEqual(['Dokumenty', 'About']);
 	});
 });

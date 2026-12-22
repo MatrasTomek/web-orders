@@ -11,7 +11,8 @@ describe('OrderService', () => {
 	let runTransaction: (run: (transaction: any) => Promise<number>) => Promise<number>;
 	let service: OrderService;
 
-	const savedNumbers = (...numbers: string[]): Observable<object> => of({ docs: numbers.map((orderNumber) => ({ data: () => ({ orderNumber }) })) });
+	const savedNumbers = (...numbers: string[]): Observable<object> =>
+		of({ docs: numbers.map((orderNumber) => ({ data: () => ({ orderNumber }) })) });
 
 	beforeEach(() => {
 		counters = {};
@@ -40,7 +41,10 @@ describe('OrderService', () => {
 	});
 
 	it('gives different numbers to orders saved at the same moment', async () => {
-		expect(await Promise.all([service.reserveOrderNumber(january), service.reserveOrderNumber(january)])).toEqual(['15/STY/2027', '16/STY/2027']);
+		expect(await Promise.all([service.reserveOrderNumber(january), service.reserveOrderNumber(january)])).toEqual([
+			'15/STY/2027',
+			'16/STY/2027',
+		]);
 	});
 
 	it('works from the saved orders when the rules do not allow the counter', async () => {
@@ -83,8 +87,98 @@ describe('OrderService', () => {
 		expect(get).toHaveBeenCalledOnceWith({ source: 'server' });
 	});
 
-	it('reports a failed deletion', async () => {
-		service.orderCollection = { doc: () => ({ delete: () => Promise.reject(new Error('denied')) }) } as any;
-		await expectAsync(service.deleteOrder('1')).toBeRejected();
+	describe('writing an order with its document record', () => {
+		const order = {
+			orderNumber: '10/STY/2027',
+			clientDetails: { name: 'KLIENT' },
+			carrierDetails: { name: 'TRANS', vat: 'PL1' },
+			orderDetails: { loadDate: 1, unloadDate: null, loadPlace: 'Tarnów', unloadPlace: 'Berlin', goods: 'stal' },
+			conditions: { customerFreight: '1000', carrierFreight: '800' },
+		} as any;
+		const record = {
+			carrierDetails: { name: 'TRANS' },
+			orderDetails: { loadDate: 1, unloadDate: null, loadPlace: 'Tarnów', unloadPlace: 'Berlin' },
+		};
+		let commits: any[][];
+		let answers: (string | undefined)[];
+
+		beforeEach(() => {
+			commits = [];
+			answers = [];
+			const batch = () => {
+				const writes: any[] = [];
+				const add =
+					(kind: string) =>
+					(...args: any[]) =>
+						writes.push([kind, ...args]);
+				const commit = async () => {
+					commits.push(writes);
+					const code = answers.shift();
+					if (code) {
+						throw { code };
+					}
+				};
+				return { set: add('set'), update: add('update'), delete: add('delete'), commit };
+			};
+			const firestore = { batch, collection: (name: string) => ({ doc: (id?: string) => (id ? `${name}/${id}` : { id: 'new' }) }) };
+			service = new OrderService({ collection, firestore } as any, new OrderNumberGeneratorService());
+		});
+
+		it('copies no freights and no client', async () => {
+			expect(await service.createOrder(order)).toEqual({ id: 'new' });
+			await service.editOrder('1', order);
+			expect(commits).toEqual([
+				[
+					['set', 'orders/new', order],
+					['set', 'documents/new', record],
+				],
+				[
+					['update', 'orders/1', order],
+					['set', 'documents/1', record, { merge: true }],
+				],
+			]);
+		});
+
+		it('copies a changed cell only when the documents page shows it', async () => {
+			const place = { 'orderDetails.loadPlace': 'Kraków' };
+			const freight = { 'conditions.customerFreight': '5' };
+			await service.patchOrder('1', place);
+			await service.patchOrder('1', freight);
+			expect(commits).toEqual([
+				[
+					['update', 'orders/1', place],
+					['set', 'documents/1', { orderDetails: { loadPlace: 'Kraków' } }, { merge: true }],
+				],
+				[['update', 'orders/1', freight]],
+			]);
+		});
+
+		it('attaches a file and deletes in both places', async () => {
+			await service.setDocumentUrl('1', 'url');
+			await service.deleteOrder('1');
+			expect(commits).toEqual([
+				[
+					['update', 'orders/1', { documentUrl: 'url' }],
+					['set', 'documents/1', { documentUrl: 'url' }, { merge: true }],
+				],
+				[
+					['delete', 'orders/1'],
+					['delete', 'documents/1'],
+				],
+			]);
+		});
+
+		it('saves the order alone when the rules do not allow the documents yet', async () => {
+			answers = ['permission-denied'];
+			await service.createOrder(order);
+			expect(commits[1]).toEqual([['set', 'orders/new', order]]);
+		});
+
+		it('reports a failure', async () => {
+			answers = ['permission-denied', 'permission-denied', 'unavailable'];
+			await expectAsync(service.deleteOrder('1')).toBeRejected();
+			await expectAsync(service.deleteOrder('1')).toBeRejected();
+			expect(commits.length).toBe(3);
+		});
 	});
 });

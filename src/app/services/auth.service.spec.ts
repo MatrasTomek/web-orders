@@ -36,6 +36,14 @@ describe('AuthService', () => {
 		expect(access).toEqual(['pending', 'full', 'docs', 'none', 'pending', 'full']);
 	});
 
+	it('opens nothing to an account nobody has given access to', async () => {
+		userDocument.and.returnValue(of({ data: () => undefined }));
+		user$.next({ uid: 'stranger' });
+		await settle();
+		service.setDocsMode(true);
+		expect(access).toEqual(['pending', 'blocked']);
+	});
+
 	it('does not check the access again when the same user is reported again', async () => {
 		user$.next({ uid: '1' });
 		await settle();

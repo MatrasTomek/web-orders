@@ -1,17 +1,23 @@
 import { Injectable } from '@angular/core';
-import { AngularFirestore, AngularFirestoreCollection, DocumentReference } from '@angular/fire/compat/firestore';
+import { AngularFirestore, AngularFirestoreCollection } from '@angular/fire/compat/firestore';
 import { firstValueFrom, from, map, timeout } from 'rxjs';
 import { IOrder } from '../models/order.model';
-import { toDate } from '../utils/date';
+import { withDatesInMilliseconds } from '../utils/date';
+import { recordChanges, toDocumentRecord } from '../utils/document-record';
 import { FieldChanges } from '../utils/object-path';
 import { OrderNumberGeneratorService } from './order-number-generator.service';
+
+type Batch = ReturnType<AngularFirestore['firestore']['batch']>;
 
 @Injectable({
 	providedIn: 'root',
 })
 export class OrderService {
 	public orderCollection: AngularFirestoreCollection<IOrder>;
-	constructor(private db: AngularFirestore, private orderNumbers: OrderNumberGeneratorService) {
+	constructor(
+		private db: AngularFirestore,
+		private orderNumbers: OrderNumberGeneratorService,
+	) {
 		this.orderCollection = db.collection('orders');
 	}
 
@@ -66,32 +72,70 @@ export class OrderService {
 		);
 	}
 
-	createOrder(orderData: IOrder): Promise<DocumentReference<IOrder>> {
-		return this.orderCollection.add(orderData);
+	public async createOrder(order: IOrder): Promise<{ id: string }> {
+		const { id } = this.orders.doc();
+		await this.write(
+			(batch) => batch.set(this.orders.doc(id), order),
+			(batch) => batch.set(this.records.doc(id), toDocumentRecord(order)),
+		);
+		return { id };
 	}
 
-	public async editOrder(id: string, order: IOrder) {
-		return this.orderCollection.doc(id).update(order);
+	public async editOrder(id: string, order: IOrder): Promise<void> {
+		await this.write(
+			(batch) => batch.update(this.orders.doc(id), order),
+			(batch) => batch.set(this.records.doc(id), toDocumentRecord(order), { merge: true }),
+		);
 	}
 
 	/** Writes only the given fields; dot paths leave the other fields of a nested object untouched. */
-	public async patchOrder(id: string, changes: FieldChanges) {
-		return this.orderCollection.doc(id).update(changes as Partial<IOrder>);
+	public async patchOrder(id: string, changes: FieldChanges): Promise<void> {
+		const copied = recordChanges(changes);
+		await this.write(
+			(batch) => batch.update(this.orders.doc(id), changes),
+			(batch) => Object.keys(copied).length && batch.set(this.records.doc(id), copied, { merge: true }),
+		);
 	}
 
-	public async deleteOrder(orderId: string) {
-		return this.orderCollection.doc(orderId).delete();
+	/** Used also by documents-only users, who may change nothing but the address of the file. */
+	public async setDocumentUrl(id: string, documentUrl: string): Promise<void> {
+		await this.write(
+			(batch) => batch.update(this.orders.doc(id), { documentUrl }),
+			(batch) => batch.set(this.records.doc(id), { documentUrl }, { merge: true }),
+		);
 	}
-}
 
-/** Orders saved before October 2024 hold Timestamps, which the tables, filters and sorting cannot read. */
-function withDatesInMilliseconds(order: IOrder): IOrder {
-	if (!order.orderDetails) {
-		return order;
+	public async deleteOrder(id: string): Promise<void> {
+		await this.write(
+			(batch) => batch.delete(this.orders.doc(id)),
+			(batch) => batch.delete(this.records.doc(id)),
+		);
 	}
-	const { loadDate, unloadDate } = order.orderDetails;
-	return {
-		...order,
-		orderDetails: { ...order.orderDetails, loadDate: toDate(loadDate)?.getTime() ?? null, unloadDate: toDate(unloadDate)?.getTime() ?? null },
-	};
+
+	private get orders() {
+		return this.db.firestore.collection('orders');
+	}
+
+	/** Copies of the orders for the documents page, see `IDocumentRecord`. */
+	private get records() {
+		return this.db.firestore.collection('documents');
+	}
+
+	/** Saves an order together with its document record: both or none. */
+	private async write(writeOrder: (batch: Batch) => unknown, writeRecord: (batch: Batch) => unknown): Promise<void> {
+		const both = this.db.firestore.batch();
+		writeOrder(both);
+		writeRecord(both);
+		try {
+			await both.commit();
+		} catch (error: any) {
+			if (error?.code !== 'permission-denied') {
+				throw error;
+			}
+			// The Firestore rules may not include the documents yet. Orders have to work anyway, and are copied later.
+			const orderOnly = this.db.firestore.batch();
+			writeOrder(orderOnly);
+			await orderOnly.commit();
+		}
+	}
 }

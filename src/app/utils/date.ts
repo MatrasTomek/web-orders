@@ -25,3 +25,19 @@ export function fromDateInputValue(value: string, replaced?: any): number {
 	const time = toDate(replaced);
 	return new Date(year, month - 1, day, time?.getHours() ?? 0, time?.getMinutes() ?? 0).getTime();
 }
+
+/** Orders saved before October 2024 hold Timestamps, which the tables, filters and sorting cannot read. */
+export function withDatesInMilliseconds<T extends { orderDetails: { loadDate: any; unloadDate: any } }>(order: T): T {
+	if (!order.orderDetails) {
+		return order;
+	}
+	const { loadDate, unloadDate } = order.orderDetails;
+	return {
+		...order,
+		orderDetails: {
+			...order.orderDetails,
+			loadDate: toDate(loadDate)?.getTime() ?? null,
+			unloadDate: toDate(unloadDate)?.getTime() ?? null,
+		},
+	};
+}

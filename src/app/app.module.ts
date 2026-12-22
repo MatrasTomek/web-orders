@@ -7,7 +7,6 @@ import { AppComponent } from './app.component';
 import { NavComponent } from './nav/nav.component';
 import { PagesModule } from './pages/pages.module';
 import { SharedModule } from './shared/shared.module';
-import { RegisterModalModule } from './register-modal/register-modal.module';
 import { LoginModalModule } from './login-modal/login-modal.module';
 import { AddDocsUserModalModule } from './add-docs-user-modal/add-docs-user-modal.module';
 import { AngularFireModule } from '@angular/fire/compat';
@@ -30,7 +29,6 @@ import { effects } from './store/effects';
 		AppRoutingModule,
 		PagesModule,
 		SharedModule,
-		RegisterModalModule,
 		LoginModalModule,
 		AddDocsUserModalModule,
 		AngularFireModule.initializeApp(environment.firebase),

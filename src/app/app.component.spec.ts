@@ -53,5 +53,7 @@ describe('AppComponent', () => {
 
 		router.url = '/docs';
 		expect(component.showsPage('docs')).toBeTrue();
+		expect(component.showsPage('none')).toBeTrue();
+		expect(component.showsPage('blocked')).toBeFalse();
 	});
 });

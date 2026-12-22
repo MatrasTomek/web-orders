@@ -17,6 +17,7 @@ import {
 	patchOrderSuccess,
 	patchOrderFailure,
 } from '../actions/order.actions';
+import { attachDocumentSuccess } from '../actions/document.actions';
 import { IOrder } from '../../models/order.model';
 
 export interface OrderState {
@@ -55,7 +56,10 @@ export const orderReducer = createReducer(
 	})),
 	on(addOrderFailure, (state, { error }) => ({ ...state, error, loading: false })),
 	on(editOrder, (state) => ({ ...state, loading: true })),
-	on(editOrderSuccess, (state, { orderId, order }) => ({ ...withRecords(state, mergeSaved(records(state), orderId, order)), loading: false })),
+	on(editOrderSuccess, (state, { orderId, order }) => ({
+		...withRecords(state, mergeSaved(records(state), orderId, order)),
+		loading: false,
+	})),
 	on(editOrderFailure, (state, { error }) => ({ ...state, error, loading: false })),
 	on(deleteOrder, (state) => ({ ...state, loading: true })),
 	on(deleteOrderSuccess, (state, { orderId }) => ({
@@ -64,10 +68,14 @@ export const orderReducer = createReducer(
 		loading: false,
 	})),
 	on(deleteOrderFailure, (state, { error }) => ({ ...state, error, loading: false })),
+	on(attachDocumentSuccess, (state, { id, documentUrl }) => ({
+		...state,
+		orders: state.orders.map((order) => (order.id === id ? { ...order, documentUrl } : order)),
+	})),
 	on(patchOrder, (state, { orderId, changes }) => withRecords(state, startWrite(records(state), orderId, changes))),
 	on(patchOrderSuccess, (state, { orderId, changes }) => withRecords(state, finishWrite(records(state), orderId, changes, true))),
 	on(patchOrderFailure, (state, { orderId, changes, error }) => ({
 		...withRecords(state, finishWrite(records(state), orderId, changes, false)),
 		error,
-	}))
+	})),
 );

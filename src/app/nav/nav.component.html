@@ -13,9 +13,6 @@
 				<li *ngIf="!(auth.isAuthenticated$ | async); else authLinks" class="ml-4">
 					<a routerLink="/docs" routerLinkActive="router-link-active">Dokumenty</a>
 				</li>
-				<li *ngIf="!(auth.isAuthenticated$ | async)" class="ml-4">
-					<a href="#" (click)="openModal($event)">Rejestracja</a>
-				</li>
 				<ng-template #authLinks>
 					<li class="ml-4">
 						<a routerLink="add-order" routerLinkActive="router-link-active">Dodaj zlecenie</a>

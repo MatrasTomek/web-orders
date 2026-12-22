@@ -1,5 +1,5 @@
 <ng-container *ngIf="auth.access$ | async as access">
-	<header *ngIf="access === 'docs'" id="header">
+	<header *ngIf="access === 'docs' || access === 'blocked'" id="header">
 		<nav class="flex align-items-center justify-content-between nav-wrapper">
 			<div class="nav-wrapper__link">
 				<a routerLink="/docs">WebOrders</a>
@@ -18,9 +18,11 @@
 	<app-login-page *ngIf="access === 'none' && !isDocsRoute()"></app-login-page>
 	<router-outlet *ngIf="showsPage(access)"></router-outlet>
 
-	<app-spinner *ngIf="access === 'pending'"></app-spinner>
+	<div *ngIf="access === 'blocked'" class="page-wrapper">
+		<p>To konto nie ma dostępu do aplikacji. Skontaktuj się z administratorem.</p>
+	</div>
 
-	<app-register-modal *ngIf="access !== 'docs' && !(auth.isAuthenticatesWithDelay$ | async)"></app-register-modal>
+	<app-spinner *ngIf="access === 'pending'"></app-spinner>
 </ng-container>
 
 <app-login-modal></app-login-modal>

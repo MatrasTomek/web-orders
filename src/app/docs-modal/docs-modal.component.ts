@@ -2,10 +2,14 @@ import { Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { defer, EMPTY, filter, map, merge, Observable, switchMap, take } from 'rxjs';
+import { IDocumentRecord } from '../models/document-record.model';
 import { IOrder, STANDALONE_CARRIER_NAME } from '../models/order.model';
 import { ModalService } from '../services/modal.service';
 import { DocumentService } from '../services/document.service';
-import { patchOrder, patchOrderFailure, patchOrderSuccess } from '../store/actions/order.actions';
+import { attachDocument, attachDocumentFailure, attachDocumentSuccess } from '../store/actions/document.actions';
+
+/** An order, or its record on the documents page, which has no number. */
+type ShownOrder = IDocumentRecord & Pick<IOrder, 'orderNumber'>;
 
 @Component({
 	selector: 'app-docs-modal',
@@ -13,7 +17,7 @@ import { patchOrder, patchOrderFailure, patchOrderSuccess } from '../store/actio
 	styleUrls: ['./docs-modal.component.scss'],
 })
 export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
-	@Input() activeOrder: IOrder | null = null;
+	@Input() activeOrder: ShownOrder | null = null;
 
 	readonly standaloneCarrierName = STANDALONE_CARRIER_NAME;
 
@@ -80,29 +84,32 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 		const file = this.selectedFile;
 		// `defer` turns an exception, e.g. for a missing unloading date, into an error handled below.
 		defer(() => this.documentService.uploadDocument(file, carrierName, order.orderDetails?.unloadDate))
-			.pipe(switchMap(({ url }) => this.saveUrl(order.id!, url)))
+			.pipe(switchMap(({ url }) => this.saveUrl(order, url)))
 			.subscribe({
 				next: (saved) =>
-					this.finishUpload(order, saved ? '' : 'Plik został przesłany, ale nie udało się zapisać go w zleceniu. Spróbuj ponownie.'),
+					this.finishUpload(
+						order,
+						saved ? '' : 'Plik został przesłany, ale nie udało się zapisać go w zleceniu. Spróbuj ponownie.',
+					),
 				error: () => this.finishUpload(order, 'Błąd podczas przesyłania pliku. Spróbuj ponownie.'),
 			});
 	}
 
-	/** Emits once whether the address has been saved in the order. */
-	private saveUrl(orderId: string, documentUrl: string): Observable<boolean> {
+	/** Emits once whether the address has been saved. */
+	private saveUrl({ id, isDocOnly }: ShownOrder, documentUrl: string): Observable<boolean> {
 		const answer$ = this.actions$.pipe(
-			ofType(patchOrderSuccess, patchOrderFailure),
-			filter((action) => action.orderId === orderId && action.changes['documentUrl'] === documentUrl),
-			map(({ type }) => type === patchOrderSuccess.type),
+			ofType(attachDocumentSuccess, attachDocumentFailure),
+			filter((action) => action.id === id && action.documentUrl === documentUrl),
+			map(({ type }) => type === attachDocumentSuccess.type),
 		);
 		const save$ = defer(() => {
-			this.store.dispatch(patchOrder({ orderId, changes: { documentUrl } }));
+			this.store.dispatch(attachDocument({ id: id!, documentUrl, isDocOnly: !!isDocOnly }));
 			return EMPTY;
 		});
 		return merge(answer$, save$).pipe(take(1));
 	}
 
-	private finishUpload(order: IOrder, error: string): void {
+	private finishUpload(order: ShownOrder, error: string): void {
 		this.isUploading = false;
 		const isActive = this.activeOrder?.id === order.id;
 		if (isActive && !error) {
@@ -117,7 +124,7 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 	}
 
 	/** Documents without an order have no number, and the documents table does not show it either. */
-	private describe({ orderNumber, carrierDetails, orderDetails }: IOrder): string {
+	private describe({ orderNumber, carrierDetails, orderDetails }: ShownOrder): string {
 		const route = [orderDetails?.loadPlace, orderDetails?.unloadPlace].filter(Boolean).join(' – ');
 		return ['Zlecenie', orderNumber, carrierDetails?.name, route].filter(Boolean).join(', ').replace(', ', ' ');
 	}

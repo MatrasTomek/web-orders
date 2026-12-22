@@ -55,10 +55,8 @@ The whole suite passes. The generated "should create" specs, which failed on `ma
 
 ## Firestore rules
 
-`docs/firestore.rules` is a proposal that covers everything the application does, including `counters`. It was tested in the Firestore emulator, not against the real project. The rules used in production are not in this repository, so compare them before publishing.
+`docs/firestore.rules` is a proposal that covers everything the application does, including `counters`. It was tested in the Firestore emulator, not against the real project. The rules used in production are not in this repository, so compare them before publishing. Accounts, the `documents` collection and the deployment steps are described in `docs/access-and-documents.md`.
 
 ## Known limits
 
-- Registration is open: everybody who creates an account gets full access. Closing it is a business decision.
-- A documents-only user can read whole orders, freights included, because Firestore cannot hide single fields. Hiding them needs a separate collection for documents.
 - A number reserved for an order that was not saved in the end stays unused, so the numbering may have gaps.

@@ -14,10 +14,21 @@ import {
 	patchOrderFailure,
 	patchOrderSuccess,
 } from './actions/order.actions';
+import {
+	addDocumentSuccess,
+	attachDocument,
+	attachDocumentFailure,
+	attachDocumentSuccess,
+	loadDocuments,
+	loadDocumentsFailure,
+	loadDocumentsSuccess,
+} from './actions/document.actions';
 import { loadSettings, loadSettingsSuccess, saveSettings, saveSettingsFailure } from './actions/settings.actions';
+import { DocumentEffects } from './effects/document.effects';
 import { OrderEffects } from './effects/order.effects';
 import { SettingsEffects } from './effects/settings.effects';
 import { customerReducer } from './reducers/customer.reducer';
+import { documentReducer } from './reducers/document.reducer';
 import { initialState, orderReducer, OrderState } from './reducers/order.reducer';
 import { settingsReducer } from './reducers/settings.reducer';
 
@@ -46,9 +57,9 @@ describe('patching records', () => {
 
 	const second = { orderId: '1', changes: { [path]: 'D' } };
 	const ok = (edited: typeof edit) => patchOrderSuccess(edited);
-	const failed = (edited: { orderId: string; changes: object }) => patchOrderFailure({ ...edited, changes: { ...edited.changes }, error: 'no' });
-	const placeAfter = (...actions: Action[]) =>
-		(actions.reduce<any>(orderReducer, state) as OrderState).orders[0].orderDetails.loadPlace;
+	const failed = (edited: { orderId: string; changes: object }) =>
+		patchOrderFailure({ ...edited, changes: { ...edited.changes }, error: 'no' });
+	const placeAfter = (...actions: Action[]) => (actions.reduce<any>(orderReducer, state) as OrderState).orders[0].orderDetails.loadPlace;
 
 	it('ends on the last confirmed value when edits of one field overlap', () => {
 		const both = [patchOrder(edit), patchOrder(second)];
@@ -80,7 +91,14 @@ describe('patching records', () => {
 	});
 
 	it('works the same for customers', () => {
-		const customers = { customers: [{ id: '1', name: 'A' }] as any[], pending: {}, error: null, loading: false, loadFailed: false, loaded: true };
+		const customers = {
+			customers: [{ id: '1', name: 'A' }] as any[],
+			pending: {},
+			error: null,
+			loading: false,
+			loadFailed: false,
+			loaded: true,
+		};
 		const change = { customerId: '1', changes: { name: 'B' } };
 		const patched = customerReducer(customers, patchCustomer(change));
 		expect(patched.customers[0].name).toBe('B');
@@ -155,7 +173,9 @@ describe('adding and loading orders', () => {
 
 	it('reports a refused order and still handles the next one', async () => {
 		const actions$ = new Subject<Action>();
-		const createOrder = jasmine.createSpy('createOrder').and.returnValues(Promise.reject(new Error('denied')), Promise.resolve({ id: '7' }));
+		const createOrder = jasmine
+			.createSpy('createOrder')
+			.and.returnValues(Promise.reject(new Error('denied')), Promise.resolve({ id: '7' }));
 		const results: Action[] = [];
 		new OrderEffects(actions$ as any, { createOrder } as any).addOrder$.subscribe((action) => results.push(action));
 		const Order = { orderNumber: '10/STY/2027' } as any;
@@ -165,5 +185,65 @@ describe('adding and loading orders', () => {
 		actions$.next(addOrder({ Order }));
 		await flush();
 		expect(results).toEqual([addOrderFailure({ error: 'denied', order: Order }), addOrderSuccess({ order: { ...Order, id: '7' } })]);
+	});
+});
+
+describe('documents', () => {
+	const documents = [{ id: '1' }, { id: '2', isDocOnly: true }] as any[];
+
+	it('shows an attached file both in the order and on the documents page', () => {
+		const attached = attachDocumentSuccess({ id: '1', documentUrl: 'url' });
+		expect(orderReducer({ ...initialState, orders: [{ id: '1' }, { id: '3' }] as any[] }, attached).orders as any).toEqual([
+			{ id: '1', documentUrl: 'url' },
+			{ id: '3' },
+		]);
+		expect(documentReducer({ documents, loadFailed: false }, attached).documents as any).toEqual([
+			{ id: '1', documentUrl: 'url' },
+			documents[1],
+		]);
+	});
+
+	it('lists an added document once', () => {
+		const state = [loadDocumentsSuccess({ documents }), addDocumentSuccess({ document: documents[1] })].reduce<any>(
+			documentReducer,
+			undefined,
+		);
+		expect(state.documents.map(({ id }: any) => id)).toEqual(['2', '1']);
+	});
+
+	it('remembers a failed load until the next attempt', () => {
+		const failed = documentReducer(undefined, loadDocumentsFailure({ error: 'offline' }));
+		expect(failed.loadFailed).toBeTrue();
+		expect(documentReducer(failed, loadDocuments()).loadFailed).toBeFalse();
+	});
+
+	it('saves the file in the order, or only in the record of a document without an order', async () => {
+		const records = { setDocumentUrl: jasmine.createSpy('record').and.rejectWith(new Error('denied')) };
+		const orders = { setDocumentUrl: jasmine.createSpy('order').and.resolveTo() };
+		const actions$ = new Subject<Action>();
+		const emitted: Action[] = [];
+		new DocumentEffects(actions$ as any, records as any, orders as any).attachDocument$.subscribe((action) => emitted.push(action));
+
+		actions$.next(attachDocument({ id: '2', documentUrl: 'b', isDocOnly: true }));
+		await flush();
+		actions$.next(attachDocument({ id: '1', documentUrl: 'a', isDocOnly: false }));
+		await flush();
+		expect(records.setDocumentUrl).toHaveBeenCalledOnceWith('2', 'b');
+		expect(orders.setDocumentUrl).toHaveBeenCalledOnceWith('1', 'a');
+		expect(emitted).toEqual([
+			attachDocumentFailure({ id: '2', documentUrl: 'b', error: 'denied' }),
+			attachDocumentSuccess({ id: '1', documentUrl: 'a' }),
+		]);
+	});
+
+	it('tries to copy the orders again after a failure', async () => {
+		spyOn(console, 'warn');
+		const copyOrders = jasmine.createSpy('copyOrders').and.returnValues(Promise.reject(new Error('denied')), Promise.resolve());
+		const actions$ = new Subject<Action>();
+		new DocumentEffects(actions$ as any, { copyOrders } as any, {} as any).copyOrders$.subscribe();
+		actions$.next(loadOrdersSuccess({ orders: [] }));
+		await flush();
+		actions$.next(loadOrdersSuccess({ orders: [] }));
+		expect(copyOrders).toHaveBeenCalledTimes(2);
 	});
 });
