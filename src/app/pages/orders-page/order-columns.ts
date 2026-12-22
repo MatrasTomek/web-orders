@@ -58,7 +58,7 @@ const COLUMNS: Omit<OrderColumn, 'validator'>[] = [
 	{ field: 'conditions.carrierFreight', header: 'Fracht przewoźnika', kind: 'amount', selected: true, width: '12rem' },
 	{ field: 'conditions.carrierTerm', header: 'Termin przewoźnika', kind: 'integer' },
 	{ field: 'margin', header: 'Zysk', kind: 'margin', selected: true, width: '10rem', hidden: true, readonly: true },
-	{ field: 'conditions.description', header: 'Dodatkowy opis', kind: 'multiline' },
+	{ field: 'conditions.description', header: 'Dodatkowy opis', kind: 'multiline', width: '18rem' },
 ];
 
 export const ORDER_COLUMNS: OrderColumn[] = COLUMNS.map((column) => ({ ...column, validator: validatorFor(column) }));

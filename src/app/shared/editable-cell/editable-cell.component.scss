@@ -60,10 +60,6 @@
 	border-radius: $primeBorderRadius;
 	color-scheme: dark;
 
-	&--multiline {
-		min-width: 16rem;
-	}
-
 	&[aria-invalid='true'] {
 		border-color: $warningLite;
 	}
