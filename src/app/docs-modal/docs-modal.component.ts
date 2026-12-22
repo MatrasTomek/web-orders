@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { defer, EMPTY, filter, map, merge, Observable, switchMap, take } from 'rxjs';
@@ -12,7 +12,7 @@ import { patchOrder, patchOrderFailure, patchOrderSuccess } from '../store/actio
 	templateUrl: './docs-modal.component.html',
 	styleUrls: ['./docs-modal.component.scss'],
 })
-export class DocsModalComponent implements OnInit, OnDestroy {
+export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 	@Input() activeOrder: IOrder | null = null;
 
 	readonly standaloneCarrierName = STANDALONE_CARRIER_NAME;
@@ -22,6 +22,8 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 	errorMessage = '';
 	successMessage = '';
 	showUploadView = false;
+	/** Failure of an upload whose order is no longer open in the modal. */
+	backgroundError = '';
 
 	constructor(
 		public modal: ModalService,
@@ -32,6 +34,16 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 
 	ngOnInit(): void {
 		this.modal.register('docsModal');
+	}
+
+	ngOnChanges({ activeOrder }: SimpleChanges): void {
+		// The result of an upload concerns only the order it was made for.
+		if (activeOrder && activeOrder.previousValue?.id !== activeOrder.currentValue?.id) {
+			this.errorMessage = '';
+			this.successMessage = '';
+			this.selectedFile = null;
+			this.showUploadView = false;
+		}
 	}
 
 	ngOnDestroy(): void {
@@ -61,6 +73,7 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 		this.isUploading = true;
 		this.errorMessage = '';
 		this.successMessage = '';
+		this.backgroundError = '';
 
 		this.documentService
 			.uploadDocument(this.selectedFile, carrierName, order.orderDetails?.unloadDate)
@@ -89,7 +102,10 @@ export class DocsModalComponent implements OnInit, OnDestroy {
 	private finishUpload(order: IOrder, error: string): void {
 		this.isUploading = false;
 		// The modal may have been opened for another order in the meantime.
-		if (this.activeOrder?.id !== order.id) return;
+		if (this.activeOrder?.id !== order.id) {
+			this.backgroundError = error && `Zlecenie ${order.orderNumber || ''}: ${error}`;
+			return;
+		}
 
 		this.errorMessage = error;
 		if (!error) {

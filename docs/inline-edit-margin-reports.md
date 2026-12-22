@@ -28,8 +28,20 @@ How the features work, what was decided and what the reviews found. The original
 
 Firestore security rules must let a user read and update their own `users/{uid}` document. Otherwise the percent cannot be saved, and the application says so.
 
+## What the reviews found
+
+Two independent reviewers checked the branch; one of them checked the fixes three times. Fixed as a result:
+
+- **Data loss:** the customer form overwrote inline edits; opening a multi-line description removed its line breaks; two overlapping failed edits left an unsaved value on screen; a document could be attached to an order opened during the upload (older defect).
+- **Wrong numbers:** `1.200` was read as 1.20; amounts typed in one currency could be added to the other.
+- **Usability:** a click that closed one cell was lost for the next one; typing a year in the report moved to 1925; failures were silent after leaving the page or in the last table row.
+
+## Tests
+
+14 generated "should create" specs already failed on `main` for lack of providers and still fail. No other spec fails.
+
 ## Known limits, present before this work
 
 - `docsMode$` is kept in memory only, so a documents-only user who reloads the page passes `AuthGuard`. Real protection depends on the Firestore rules.
 - Saving the customer form for a customer without an email or phone sends `undefined`, which Firestore rejects.
-
+- Saving an existing order in the order form fails with `date.getMonth is not a function` unless the loading date is picked again.
