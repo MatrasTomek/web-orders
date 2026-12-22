@@ -87,20 +87,14 @@
 			</ng-template>
 			<ng-template pTemplate="body" let-customer>
 				<tr>
-					<td>
-						{{ customer.name }}
-					</td>
-					<td>
-						{{ customer.vat }}
-					</td>
-					<td>
-						{{ customer.adress }}
-					</td>
-					<td>
-						{{ customer.email }}
-					</td>
-					<td>
-						{{ customer.phone }}
+					<td *ngFor="let column of columns">
+						<app-editable-cell
+							[value]="customer[column.field] || ''"
+							[label]="column.header"
+							[validator]="column.validator"
+							(save)="saveCell(customer, column, $event)"
+							>{{ customer[column.field] }}</app-editable-cell
+						>
 					</td>
 					<td style="width: 5rem" class="option-row">
 						<div class="flex">
@@ -137,3 +131,4 @@
 	[confirmationMessage]="confirmationMessage"
 	confirmationAcceptLabel="Usuń"
 ></app-confirmation-modal>
+<app-alert *ngIf="alertMsg" color="warning">{{ alertMsg }}</app-alert>

@@ -67,6 +67,7 @@
 						[style.min-width]="col.width ? col.width : '14rem'"
 					>
 						{{ col.header }}
+						<ng-container *ngIf="col.kind === 'margin' && marginPercent">(−{{ marginPercent | number }}%)</ng-container>
 						<p-sortIcon [field]="col.field"></p-sortIcon>
 					</th>
 				</tr>
@@ -113,34 +114,34 @@
 						</div>
 					</td>
 					<td *ngFor="let col of selectedColumns">
-						<span *ngIf="col.field === 'carrierDetails.name' || col.field === 'clientDetails.name'">
-							<app-truncate-text
-								textToTruncate="{{ resolveField(order, col.field) }}"
-								[maxRows]="1"
-								[maxVisibleChars]="25"
-							></app-truncate-text>
-						</span>
-						<span *ngIf="col.field === 'orderDetails.loadDate' || col.field === 'orderDetails.unloadDate'">
-							{{ resolveField(order, col.field) | date: 'dd/MM/yyyy' }}
-						</span>
-						<span *ngIf="col.field === 'conditions.customerFreight'">
-							{{ combineFields(order, col.field, 'conditions.isFrachtPln') }}
-						</span>
-						<span *ngIf="col.field === 'conditions.carrierFreight'">
-							{{ combineFields(order, col.field, 'conditions.isFrachtPln') }}
-						</span>
-						<span
-							*ngIf="
-								col.field !== 'carrierDetails.name' &&
-								col.field !== 'clientDetails.name' &&
-								col.field !== 'orderDetails.loadDate' &&
-								col.field !== 'orderDetails.unloadDate' &&
-								col.field !== 'conditions.customerFreight' &&
-								col.field !== 'conditions.carrierFreight'
-							"
+						<app-editable-cell
+							*ngIf="!col.readonly; else cellContent"
+							[value]="editorValue(order, col)"
+							[type]="cellType(col)"
+							[label]="col.header"
+							[options]="currencyOptions"
+							[validator]="col.validator"
+							(save)="saveCell(order, col, $event)"
 						>
-							{{ resolveField(order, col.field) }}
-						</span>
+							<ng-container *ngTemplateOutlet="cellContent"></ng-container>
+						</app-editable-cell>
+						<ng-template #cellContent>
+							<ng-container [ngSwitch]="col.kind">
+								<app-truncate-text
+									*ngSwitchCase="'name'"
+									textToTruncate="{{ resolveField(order, col.field) }}"
+									[maxRows]="1"
+									[maxVisibleChars]="25"
+								></app-truncate-text>
+								<ng-container *ngSwitchCase="'date'">{{ resolveField(order, col.field) | date: 'dd/MM/yyyy' }}</ng-container>
+								<ng-container *ngSwitchCase="'amount'">{{ formatFreight(order, col.field) }}</ng-container>
+								<ng-container *ngSwitchCase="'currency'">{{ currency(order) }}</ng-container>
+								<strong *ngSwitchCase="'margin'" class="margin" [class.margin--loss]="(margin(order) ?? 0) < 0">{{
+									withCurrency(margin(order), order)
+								}}</strong>
+								<ng-container *ngSwitchDefault>{{ resolveField(order, col.field) }}</ng-container>
+							</ng-container>
+						</ng-template>
 					</td>
 				</tr>
 			</ng-template>
@@ -159,3 +160,4 @@
 	[confirmationMessage]="confirmationMessage"
 	confirmationAcceptLabel="Usuń"
 ></app-confirmation-modal>
+<app-alert *ngIf="alertMsg" color="warning">{{ alertMsg }}</app-alert>
