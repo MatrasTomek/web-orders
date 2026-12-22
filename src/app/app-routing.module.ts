@@ -7,6 +7,8 @@ import { CustomersPageComponent } from './pages/customers-page/customers-page.co
 import { AboutComponent } from './pages/about/about.component';
 import { AddOrderPageComponent } from './pages/add-order-page/add-order-page.component';
 import { DocsPageComponent } from './pages/docs-page/docs-page.component';
+import { ReportsPageComponent } from './pages/reports-page/reports-page.component';
+import { SettingsPageComponent } from './pages/settings-page/settings-page.component';
 import { AuthGuard } from './guards/auth.guard';
 
 const routes: Routes = [
@@ -27,6 +29,16 @@ const routes: Routes = [
 	{
 		path: 'customers',
 		component: CustomersPageComponent,
+		canActivate: [AuthGuard],
+	},
+	{
+		path: 'reports',
+		component: ReportsPageComponent,
+		canActivate: [AuthGuard],
+	},
+	{
+		path: 'settings',
+		component: SettingsPageComponent,
 		canActivate: [AuthGuard],
 	},
 

@@ -1,0 +1,65 @@
+@import 'mixins';
+
+.filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 1rem;
+
+	&__field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		font-size: $xxs-fz;
+	}
+
+	select,
+	input {
+		height: 2.75rem;
+		padding: 0 0.75rem;
+		font: inherit;
+		font-size: $xs-fz;
+		color: $contentColor;
+		background: $elementsBgColor;
+		border: 1px solid $tableBorder;
+		border-radius: $primeBorderRadius;
+		color-scheme: dark;
+	}
+
+	&__shift {
+		display: flex;
+		gap: 0.25rem;
+	}
+
+	&__print {
+		margin-left: auto;
+	}
+
+	@include layout-mobile {
+		&__field,
+		&__print {
+			width: 100%;
+		}
+	}
+}
+
+.period {
+	margin: 2rem 0 1rem;
+}
+
+.details {
+	margin-top: 2rem;
+
+	h3 {
+		margin-bottom: 0.75rem;
+	}
+
+	.form-warning {
+		margin: 0 0 0.75rem;
+	}
+}
+
+.number {
+	text-align: right !important;
+	white-space: nowrap;
+}

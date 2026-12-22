@@ -1,0 +1,27 @@
+<div class="page-wrapper">
+	<h2 class="page-title mb-4">Ustawienia</h2>
+	<form class="settings-form" (ngSubmit)="submit()">
+		<label for="marginPercent">Procent odejmowany od przychodu</label>
+		<div class="settings-form__field">
+			<input
+				pInputText
+				id="marginPercent"
+				name="marginPercent"
+				type="text"
+				inputmode="decimal"
+				autocomplete="off"
+				aria-describedby="marginPercentHelp"
+				[disabled]="!loaded"
+				[(ngModel)]="percentText"
+				(ngModelChange)="message = null"
+			/>
+			<span>%</span>
+		</div>
+		<p *ngIf="loaded && percent === null" class="form-warning">Wpisz liczbę od 0 do 100</p>
+		<p id="marginPercentHelp" class="settings-form__help">
+			Zysk = fracht klienta − podany procent frachtu klienta − fracht przewoźnika. Zmiana dotyczy wszystkich zleceń, także wcześniejszych.
+		</p>
+		<p-button type="submit" label="Zapisz" [disabled]="!loaded || percent === null || !!(saving$ | async)"></p-button>
+	</form>
+</div>
+<app-alert *ngIf="message" [color]="message.color">{{ message.text }}</app-alert>
