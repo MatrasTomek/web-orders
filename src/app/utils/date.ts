@@ -1,0 +1,25 @@
+/** Dates are stored as milliseconds, but older records may hold an ISO string or a Firestore Timestamp. */
+export function toDate(raw: any): Date | null {
+	if (raw === null || raw === undefined || raw === '') {
+		return null;
+	}
+	const date = typeof raw?.toDate === 'function' ? raw.toDate() : new Date(raw);
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Local date as `yyyy-MM-dd`, the value format of `<input type="date">`. */
+export function toDateInputValue(raw: any): string {
+	const date = toDate(raw);
+	if (!date) {
+		return '';
+	}
+	const pad = (value: number, length: number) => String(value).padStart(length, '0');
+	return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1, 2)}-${pad(date.getDate(), 2)}`;
+}
+
+/** Turns `yyyy-MM-dd` into milliseconds, keeping the time of day of the value being replaced. */
+export function fromDateInputValue(value: string, replaced?: any): number {
+	const [year, month, day] = value.split('-').map(Number);
+	const time = toDate(replaced);
+	return new Date(year, month - 1, day, time?.getHours() ?? 0, time?.getMinutes() ?? 0).getTime();
+}
