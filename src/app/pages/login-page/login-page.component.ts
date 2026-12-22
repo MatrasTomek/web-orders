@@ -1,6 +1,5 @@
 import { Component } from '@angular/core';
 import { AngularFireAuth } from '@angular/fire/compat/auth';
-import { AuthService } from 'src/app/services/auth.service';
 
 @Component({
 	selector: 'app-login-page',
@@ -19,10 +18,7 @@ export class LoginPageComponent {
 	alertMsg: string = 'Proszę czekać, logowanie trwa...';
 	alertColor: string = 'info';
 
-	constructor(
-		private fireAuth: AngularFireAuth,
-		private auth: AuthService,
-	) {}
+	constructor(private fireAuth: AngularFireAuth) {}
 
 	async login() {
 		this.showAlert = true;
@@ -30,17 +26,7 @@ export class LoginPageComponent {
 		this.alertColor = 'info';
 		this.inSubmission = true;
 		try {
-			const userCredential = await this.fireAuth.signInWithEmailAndPassword(this.credentials.email, this.credentials.password);
-			if (userCredential.user) {
-				const userData = await this.auth.getUserData(userCredential.user.uid);
-				if (userData?.docsOnly) {
-					await this.fireAuth.signOut();
-					this.alertMsg = 'Ten użytkownik ma dostęp tylko do dokumentów.';
-					this.alertColor = 'warning';
-					this.inSubmission = false;
-					return;
-				}
-			}
+			await this.fireAuth.signInWithEmailAndPassword(this.credentials.email, this.credentials.password);
 		} catch (e) {
 			console.error(e);
 			this.alertMsg = 'Błędny login lub hasło.';

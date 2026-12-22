@@ -12,6 +12,7 @@ import { Store } from '@ngrx/store';
 import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
 import { addOrder, editOrder } from 'src/app/store/actions/order.actions';
 import ICustomer from 'src/app/models/customer.model';
+import { toDate } from 'src/app/utils/date';
 import { selectAllCustomers } from 'src/app/store/selectors/customer.selectors';
 import { loadCustomers } from 'src/app/store/actions/customer.actions';
 
@@ -56,12 +57,12 @@ export class AddOrderPageComponent implements OnInit {
 	kindOfCustomer?: 'client' | 'carrier' | null;
 
 	//loads
-	loadDate = new FormControl('', [Validators.required]);
+	loadDate = new FormControl<Date | null>(null, [Validators.required]);
 	loadHrs = new FormControl('', [Validators.required]);
 	loadPlace = new FormControl('', [Validators.required]);
 	loadAddress = new FormControl('', [Validators.required]);
 
-	unloadDate = new FormControl('', [Validators.required]);
+	unloadDate = new FormControl<Date | null>(null, [Validators.required]);
 	unloadHrs = new FormControl('', [Validators.required]);
 	unloadPlace = new FormControl('', [Validators.required]);
 	unloadAddress = new FormControl('', [Validators.required]);
@@ -194,11 +195,12 @@ export class AddOrderPageComponent implements OnInit {
 			typeof this.orderEditData.conditions === 'string' ? JSON.parse(this.orderEditData.conditions) : this.orderEditData.conditions;
 
 		this.orderForm.patchValue({
-			loadDate: orderDetails?.loadDate || '',
+			// Stored as milliseconds, while the calendar and the order number need a Date.
+			loadDate: toDate(orderDetails?.loadDate),
 			loadHrs: orderDetails?.loadHrs || '',
 			loadPlace: orderDetails?.loadPlace || '',
 			loadAddress: orderDetails?.loadAddress || '',
-			unloadDate: orderDetails?.unloadDate || '',
+			unloadDate: toDate(orderDetails?.unloadDate),
 			unloadHrs: orderDetails?.unloadHrs || '',
 			unloadPlace: orderDetails?.unloadPlace || '',
 			unloadAddress: orderDetails?.unloadAddress || '',

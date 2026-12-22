@@ -51,8 +51,9 @@ export class EditCustomerModalComponent implements OnInit, OnDestroy {
 		this.name.setValue(this.activeCustomer.name);
 		this.address.setValue(this.activeCustomer.adress);
 		this.vat.setValue(this.activeCustomer.vat);
-		this.email.setValue(this.activeCustomer.email as string);
-		this.phone.setValue(this.activeCustomer.phone as string);
+		// Firestore rejects a whole write that contains `undefined`.
+		this.email.setValue(this.activeCustomer.email ?? '');
+		this.phone.setValue(this.activeCustomer.phone ?? '');
 		this.customerID.setValue(this.activeCustomer.id as string);
 	}
 

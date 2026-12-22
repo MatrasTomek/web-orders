@@ -10,11 +10,13 @@ import { DocsPageComponent } from './pages/docs-page/docs-page.component';
 import { ReportsPageComponent } from './pages/reports-page/reports-page.component';
 import { SettingsPageComponent } from './pages/settings-page/settings-page.component';
 import { AuthGuard } from './guards/auth.guard';
+import { DocsModeGuard } from './guards/docs-mode.guard';
 
 const routes: Routes = [
 	{
 		path: '',
 		component: StartPageComponent,
+		canActivate: [DocsModeGuard],
 	},
 	{
 		path: 'orders',
@@ -49,6 +51,7 @@ const routes: Routes = [
 	{
 		path: 'about',
 		component: AboutComponent,
+		canActivate: [DocsModeGuard],
 	},
 ];
 

@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
 import { Actions, ofType } from '@ngrx/effects';
 import { Router } from '@angular/router';
-import { AuthService } from './services/auth.service';
+import { Access, AuthService } from './services/auth.service';
 import { Store } from '@ngrx/store';
-import { map, merge, Observable, switchMap, timer } from 'rxjs';
+import { filter, map, merge, Observable, switchMap, timer } from 'rxjs';
 import { patchCustomerFailure } from './store/actions/customer.actions';
 import { patchOrderFailure } from './store/actions/order.actions';
 import { isSpinnerVisible } from './store/selectors/spinner.selector';
@@ -35,6 +35,15 @@ export class AppComponent {
 		private actions$: Actions,
 	) {
 		this.showSpinner$ = this.store.select(isSpinnerVisible);
+
+		// Guards run only on navigation, and the user may log in on a page they may not see.
+		this.auth.access$
+			.pipe(filter((access) => access === 'docs' && !this.isDocsRoute()))
+			.subscribe(() => this.router.navigateByUrl('/docs', { replaceUrl: true }));
+	}
+
+	showsPage(access: Access): boolean {
+		return access === 'full' || (access !== 'pending' && this.isDocsRoute());
 	}
 
 	isDocsRoute(): boolean {
