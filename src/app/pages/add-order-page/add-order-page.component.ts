@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MenuItem } from 'primeng/api';
 import { IOrder } from 'src/app/models/order.model';
@@ -7,10 +7,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ModalService } from 'src/app/services/modal.service';
 import { OrderService } from 'src/app/services/order.service';
 import { OrderNumberGeneratorService } from 'src/app/services/order-number-generator.service';
-import { filter, map, Observable, take } from 'rxjs';
+import { filter, firstValueFrom, map, Observable, take } from 'rxjs';
 import { ObjectUtils } from 'primeng/utils';
 import { Store } from '@ngrx/store';
-import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
 import { addOrder, editOrder } from 'src/app/store/actions/order.actions';
 import ICustomer from 'src/app/models/customer.model';
 import { toDate } from 'src/app/utils/date';
@@ -22,14 +21,13 @@ import { loadCustomers } from 'src/app/store/actions/customer.actions';
 	templateUrl: './add-order-page.component.html',
 	styleUrls: ['./add-order-page.component.scss'],
 })
-export class AddOrderPageComponent implements OnInit {
+export class AddOrderPageComponent implements OnInit, OnDestroy {
 	items: MenuItem[] = [];
 	activeIndex: number = 0;
 	orderEditData: any = {};
 	customers$: Observable<ICustomer[]> = this.store.select(selectAllCustomers);
 	clientOptions$: Observable<ICustomer[]> = this.customers$;
 	carrierOptions$: Observable<ICustomer[]> = this.customers$;
-	orders$: Observable<IOrder[]> = this.store.select(selectAllOrders);
 	selectedCustomer: ICustomer | null = null;
 	selectedCarrier: ICustomer | null = null;
 
@@ -48,6 +46,7 @@ export class AddOrderPageComponent implements OnInit {
 
 	//form
 	inSubmission: boolean = false;
+	private destroyed = false;
 	showAlert = false;
 	alertMsg = 'Proszę czekać, klient jest dodawany.';
 	alertColor = 'info';
@@ -124,6 +123,10 @@ export class AddOrderPageComponent implements OnInit {
 
 	onActiveIndexChange($event: number) {
 		this.activeIndex = $event;
+	}
+
+	ngOnDestroy() {
+		this.destroyed = true;
 	}
 
 	ngOnInit() {
@@ -342,42 +345,54 @@ export class AddOrderPageComponent implements OnInit {
 		clear: 'Wyczyść',
 	};
 
-	acceptAllForm() {
+	async acceptAllForm() {
+		if (this.inSubmission) {
+			return;
+		}
 		this.showAlert = true;
 		this.alertMsg = 'Proszę czekać, zlecenie jest dodawane.';
 		this.alertColor = 'info';
 		this.inSubmission = true;
 
-		let ordersLength: number = 0;
-		const year = this.orderForm.value.loadDate?.getFullYear();
-
-		this.orders$.subscribe((orders) => {
-			ordersLength = orders.filter((order) => order?.orderNumber?.endsWith(`/${year}`)).length;
-		});
-
-		const orderNumber = this.orderNumberGen.numberGenerator(ordersLength + 10, this.orderForm.value.loadDate);
-
+		// Taken now: while the number is being read, Back may open another order in this very component.
+		const editData = this.orderEditData;
 		const orderDetails = this.orderForm.value;
+		const conditions = this.conditionForm.value;
+		const clientDetails = this.selectedCustomer;
+		const carrierDetails = this.selectedCarrier;
+
+		let orderNumber: string = editData?.orderNumber;
+		if (!orderNumber) {
+			try {
+				orderNumber = this.orderNumberGen.nextNumber(await firstValueFrom(this.orderItem.getOrderNumbers()), orderDetails.loadDate!);
+			} catch (e) {
+				console.error(e);
+				this.alertMsg = 'Nie udało się nadać numeru. Zlecenie nie zostało zapisane, spróbuj jeszcze raz.';
+				this.alertColor = 'warning';
+				this.inSubmission = false;
+				return;
+			}
+		}
 
 		const loadDateMilliseconds = orderDetails.loadDate ? new Date(orderDetails.loadDate).getTime() : null;
 		const unloadDateMilliseconds = orderDetails.unloadDate ? new Date(orderDetails.unloadDate).getTime() : null;
 
 		const completeOrder = {
-			...(this.orderEditData?.id ? { id: this.orderEditData.id } : {}),
-			orderNumber: this.orderEditData?.orderNumber ? this.orderEditData?.orderNumber : orderNumber,
-			clientDetails: this.selectedCustomer,
-			carrierDetails: this.selectedCarrier,
+			...(editData?.id ? { id: editData.id } : {}),
+			orderNumber,
+			clientDetails,
+			carrierDetails,
 			orderDetails: {
 				...orderDetails,
 				loadDate: loadDateMilliseconds,
 				unloadDate: unloadDateMilliseconds,
 			},
-			conditions: this.conditionForm.value,
+			conditions,
 		};
 
 		try {
-			if (Object.keys(this.orderEditData).length !== 0 && this.orderEditData?.id) {
-				this.store.dispatch(editOrder({ orderId: this.orderEditData.id, order: completeOrder as IOrder }));
+			if (Object.keys(editData).length !== 0 && editData?.id) {
+				this.store.dispatch(editOrder({ orderId: editData.id, order: completeOrder as IOrder }));
 			} else {
 				this.store.dispatch(addOrder({ Order: completeOrder as IOrder }));
 			}
@@ -395,11 +410,13 @@ export class AddOrderPageComponent implements OnInit {
 			return;
 		}
 
-		this.alertMsg = Object.keys(this.orderEditData).length !== 0 ? 'Sukces! Zlecenie zmienione.' : 'Sukces! Zlecenie dodane.';
+		this.alertMsg = Object.keys(editData).length !== 0 ? 'Sukces! Zlecenie zmienione.' : 'Sukces! Zlecenie dodane.';
 		this.alertColor = 'success';
 		this.inSubmission = false;
 
-		this.router.navigate(['/orders']);
+		if (!this.destroyed) {
+			this.router.navigate(['/orders']);
+		}
 		this.client = null;
 		this.selectedCustomer = null;
 		this.carrier = null;

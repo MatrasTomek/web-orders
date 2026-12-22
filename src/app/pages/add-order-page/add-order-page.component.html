@@ -325,4 +325,5 @@
 	</div>
 </div>
 <app-add-customer-modal (addUpdate)="addUpdate($event)" [kindOfCustomer]="kindOfCustomer"></app-add-customer-modal>
+<app-spinner *ngIf="inSubmission"></app-spinner>
 <app-alert *ngIf="showAlert" [color]="alertColor"> {{ alertMsg }}</app-alert>

@@ -21,10 +21,9 @@ import { EffectsModule } from '@ngrx/effects';
 
 import { reducers } from './store/reducers';
 import { effects } from './store/effects';
-import { SpinnerComponent } from './shared/spinner/spinner.component';
 
 @NgModule({
-	declarations: [AppComponent, NavComponent, SpinnerComponent],
+	declarations: [AppComponent, NavComponent],
 	imports: [
 		BrowserModule,
 		HttpClientModule,

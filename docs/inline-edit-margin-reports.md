@@ -38,16 +38,19 @@ Two independent reviewers checked the branch; one of them checked the fixes thre
 
 ## Tests
 
-11 generated "should create" specs already failed on `main` for lack of providers and still fail. No other spec fails.
+10 generated "should create" specs already failed on `main` for lack of providers and still fail. No other spec fails.
 
 ## Older defects fixed on top
 
 - **Order form:** stored dates (milliseconds, ISO text or a Timestamp) are turned into `Date` when an order is opened, so it saves without picking them again. An order also keeps its own client and carrier when their data was changed or deleted later; the dropdown used to clear them. A copied order takes the current customer data instead.
 - **Documents-only access:** `AuthService.access$` reads `docsOnly` from `users/{uid}` on every start, so a reload no longer opens the whole application. If that document cannot be read, the user gets full access; the alternative would lock everybody out when the rules forbid the read. Real protection depends on the Firestore rules.
 - **Customer form:** a missing email or phone is saved as an empty text instead of `undefined`, which Firestore rejects.
-- **Order numbers:** the year `2026` was fixed in the code, so numbers would have repeated from January 2027. Orders are now counted per year of loading, starting from 10.
+- **Order numbers:** the year `2026` was fixed in the code, so numbers would have repeated from January 2027. A new order now gets the number after the highest one of its loading year, starting from 10. The numbers are read from the server while saving; if that fails or takes over 15 seconds, the order is not saved and the form stays open. Orders already saved for 2027 with the old counter keep their numbers, and the next one follows the highest of them.
 
 ## Known limits
 
-- A new order gets the number of loaded orders of its loading year plus 10. The number can repeat when an order was deleted, when somebody else added one after the list was loaded, or when the order form is opened directly or reloaded, because that page does not load the orders itself.
+- Two users saving a new order at the same moment (within a fraction of a second) can still get the same number. Ruling that out needs a counter document changed in a Firestore transaction, and rules for it.
+- When the order with the highest number of the year is deleted, the next order gets that number again.
 - The tables use the `date` pipe directly, which fails for a record whose date is still a Firestore Timestamp (saved before October 2024).
+- The order form does not refresh when the address changes while it is open: "Dodaj zlecenie" clicked during an edit keeps the data of the edited order, and Back followed by a save can overwrite that order.
+- When the user leaves with Back while the number is being read and the read fails, the order is not saved and no message is shown.
