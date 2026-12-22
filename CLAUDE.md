@@ -31,7 +31,7 @@ Crucially, the **services are the Firestore boundary** — components and effect
 When adding a feature that reads/writes Firestore, follow the existing pattern: service method → effect → action → reducer → selector. Don't call Firestore from components.
 
 ### Document uploads go to PHP, not Firebase Storage
-`DocumentService.uploadDocument()` POSTs a `FormData` file to `environment.phpUploadUrl` (the PHP script in `php/upload.php`, deployed at `zlecenia.developerweb.pl`). The PHP script validates type (PDF/JPG/PNG), saves to `uploads/`, and returns `{ url }`. That URL is stored as `documentUrl` on the order and on its record in `documents`.
+`DocumentService.uploadDocument()` POSTs a `FormData` file to `environment.phpUploadUrl` (the PHP script in `php/upload.php`, deployed at `zlecenia.developerweb.pl`). The PHP script checks the login token against `users/{uid}` in Firestore, validates type (PDF/JPG/PNG), saves to `uploads/` under a unique name, and returns `{ url }`. That URL is stored as `documentUrl` on the order and on its record in `documents`.
 
 ### Auth & "docs mode"
 Routing is in `src/app/app-routing.module.ts`. `AuthService.access$` is the single source of truth: `none`, `pending` (logged in, `users/{uid}` not read yet), `blocked` (no `users/{uid}` document, so no access; there is no registration, accounts are added in the Firebase console), `docs` (only the `/docs` page: a user with `docsOnly: true`, or anyone who logged in through the documents login) or `full`. `AuthGuard` lets in `full` only, `DocsModeGuard` keeps `docs` users off pages open to everybody else, and `AppComponent` picks the layout. This is UI gating only; the data must be protected by the Firestore rules.
@@ -46,6 +46,6 @@ Routing is in `src/app/app-routing.module.ts`. `AuthService.access$` is the sing
 `src/app/models/order.model.ts` is the core type. An `IOrder` groups `clientDetails`, `carrierDetails`, `orderDetails` (load/unload places, dates, goods), `conditions` (freight terms, ADR/frigo/fixed flags), and optional `orderNumber` / `documentUrl`. `customer.model.ts` and `user.model.ts` cover the other collections.
 
 ## Configuration notes
-- Firebase config (including API key) and `phpUploadUrl` live in `src/environments/environment.ts` / `environment.prod.ts` — committed to the repo.
+- Firebase config (including API key) and `phpUploadUrl` live in `src/environments/environment.ts` / `environment.prod.ts` — git-ignored, so they must be created locally. `php/upload.php` needs the Firebase project ID filled in on the server.
 - NgRx store-devtools is imported but commented out in `app.module.ts`; uncomment to enable.
 - `firebase.json` is empty (`{}`); deployment is not driven through the Firebase CLI here.

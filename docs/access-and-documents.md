@@ -24,13 +24,23 @@ To show another field on the documents page, add it to `IDocumentRecord`, `COPIE
 
 **Older orders** are copied by the application when the first user with full access loads the orders. The document `migrations/documents` marks it as done. The orders are not changed, and older documents without an order also stay in `orders`, where every list skips them.
 
+## Files
+
+`php/upload.php` accepts files only from users of the application. The application sends the login token of the user, and the script reads `users/{uid}` from Firestore with it, so Firestore verifies the token and the script needs no keys. An account without that document is refused, and so is every upload when Firestore cannot be reached.
+
+Every file gets a random part in its name. Before, the name was only the carrier and the unloading date, so a second document with the same pair replaced the first one. Files lost that way cannot be recovered; orders sharing one `documentUrl` show where it happened. Replacing a document now leaves the old file on the server.
+
+Whoever knows the address of a file can still open it without logging in. New addresses cannot be guessed, the old ones can. Listing of the `uploads` folder must be switched off on the server.
+
 ## Deployment
 
 1. In `users`, check that everybody who should have access has a document with their UID, that documents-only accounts have `docsOnly: true`, and that no stranger is there. **An account without a document is locked out**, also one that used the documents login so far.
 2. Publish the rules and deploy the application right after. In between, the documents page of the old version does not work, and orders cannot be added or deleted.
 3. Look at `users` once more. Until the rules were published, a stranger could still have created a document there, and it would give them full access.
-4. Log in with full access and open `Zlecenia` once. The documents page is empty until then.
-5. Everybody reloads the application. An old tab cannot add or delete orders, and what it changes in an existing order (route, dates, file) would not reach the documents page. If that happened, delete `migrations/documents` and open `Zlecenia` again.
+4. Fill in `FIREBASE_PROJECT_ID` at the top of `php/upload.php` and copy the file to the server, after the application. The old application sends no token, so the new script refuses its files. The server needs PHP 7.1 or newer with the `curl` extension and must be able to connect to `firestore.googleapis.com`.
+5. Log in with full access and open `Zlecenia` once. The documents page is empty until then.
+6. Send one file with full access and one with a documents-only account. If both are refused, `FIREBASE_PROJECT_ID` or the rules are wrong; the PHP error log shows the status Firestore returned.
+7. Everybody reloads the application. An old tab cannot add or delete orders, and what it changes in an existing order (route, dates, file) would not reach the documents page. If that happened, delete `migrations/documents` and open `Zlecenia` again.
 
 If the application is deployed before the rules, orders can still be saved, but the documents page does not load and documents without an order cannot be added.
 

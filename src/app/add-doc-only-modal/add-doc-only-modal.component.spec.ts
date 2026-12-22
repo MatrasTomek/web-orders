@@ -44,6 +44,12 @@ describe('AddDocOnlyModalComponent', () => {
 		expect(component.isUploading).toBeFalse();
 	});
 
+	it('shows why the server refused the file', () => {
+		uploaded$.error({ status: 403, error: { error: 'Brak dostępu. Zaloguj się ponownie' } });
+		expect(component.errorMessage).toBe('Brak dostępu. Zaloguj się ponownie.');
+		expect(component.isUploading).toBeFalse();
+	});
+
 	it('keeps the form when the document could not be saved', () => {
 		uploaded$.next({ url });
 		actions$.next(addDocumentFailure({ error: 'denied', document: { documentUrl: url } as any }));

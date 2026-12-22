@@ -6,7 +6,7 @@ import { filter, take } from 'rxjs';
 import { IDocumentRecord } from '../models/document-record.model';
 import { STANDALONE_CARRIER_NAME } from '../models/order.model';
 import { ModalService } from '../services/modal.service';
-import { DocumentService } from '../services/document.service';
+import { DocumentService, uploadErrorMessage } from '../services/document.service';
 import { addDocument, addDocumentFailure, addDocumentSuccess } from '../store/actions/document.actions';
 
 // Samo `required` przepuszcza ciąg spacji — trasa musi mieć realną treść.
@@ -87,8 +87,8 @@ export class AddDocOnlyModalComponent implements OnInit, OnDestroy {
 
 		this.documentService.uploadDocument(this.selectedFile!, STANDALONE_CARRIER_NAME, this.unloadDate.value).subscribe({
 			next: ({ url }) => this.save({ ...document, documentUrl: url }),
-			error: () => {
-				this.errorMessage = 'Błąd podczas przesyłania pliku. Spróbuj ponownie.';
+			error: (error) => {
+				this.errorMessage = uploadErrorMessage(error);
 				this.isUploading = false;
 			},
 		});

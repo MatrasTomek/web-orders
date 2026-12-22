@@ -5,7 +5,7 @@ import { defer, EMPTY, filter, map, merge, Observable, switchMap, take } from 'r
 import { IDocumentRecord } from '../models/document-record.model';
 import { IOrder, STANDALONE_CARRIER_NAME } from '../models/order.model';
 import { ModalService } from '../services/modal.service';
-import { DocumentService } from '../services/document.service';
+import { DocumentService, uploadErrorMessage } from '../services/document.service';
 import { attachDocument, attachDocumentFailure, attachDocumentSuccess } from '../store/actions/document.actions';
 
 /** An order, or its record on the documents page, which has no number. */
@@ -82,7 +82,7 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 		this.backgroundError = '';
 
 		const file = this.selectedFile;
-		// `defer` turns an exception, e.g. for a missing unloading date, into an error handled below.
+		// `defer` turns an exception into an error handled below.
 		defer(() => this.documentService.uploadDocument(file, carrierName, order.orderDetails?.unloadDate))
 			.pipe(switchMap(({ url }) => this.saveUrl(order, url)))
 			.subscribe({
@@ -91,7 +91,7 @@ export class DocsModalComponent implements OnInit, OnChanges, OnDestroy {
 						order,
 						saved ? '' : 'Plik został przesłany, ale nie udało się zapisać go w zleceniu. Spróbuj ponownie.',
 					),
-				error: () => this.finishUpload(order, 'Błąd podczas przesyłania pliku. Spróbuj ponownie.'),
+				error: (error) => this.finishUpload(order, uploadErrorMessage(error)),
 			});
 	}
 
