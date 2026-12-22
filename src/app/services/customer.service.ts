@@ -35,10 +35,10 @@ export class CustomerService {
 		const vatWithoutCountry = this.extractDigits(customerData.vat);
 	}
 
-	public getCustomers() {
-		return new Promise<any>((resolve) => {
-			this.customerCollection.valueChanges({ idField: 'id' }).subscribe((users) => resolve(users));
-		});
+	/** Only a complete answer of the server; see `OrderService.getOrders`. */
+	public async getCustomers(): Promise<ICustomer[]> {
+		const { docs } = await firstValueFrom(this.customerCollection.get({ source: 'server' }));
+		return docs.map((doc) => ({ ...doc.data(), id: doc.id }));
 	}
 
 	public async editCustomer(id: string, customer: ICustomer) {
@@ -68,7 +68,7 @@ export class CustomerService {
 	}
 
 	public async deleteCustomer(customerId: string) {
-		this.customerCollection.doc(customerId).delete();
+		return this.customerCollection.doc(customerId).delete();
 	}
 
 	//https://angularindepth.com/posts/1441/handling-realtime-data-storage-in-angular-using-firebase-cloud-firestore

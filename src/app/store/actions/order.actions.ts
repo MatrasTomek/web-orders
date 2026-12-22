@@ -8,11 +8,11 @@ export const loadOrdersFailure = createAction('[Order] Load Orders Failure', pro
 
 export const addOrder = createAction('[Order] Add Order', props<{ Order: IOrder }>());
 export const addOrderSuccess = createAction('[Order] Add Order Success', props<{ order: IOrder }>());
-export const addOrderFailure = createAction('[Order] Add Order Failure', props<{ error: string }>());
+export const addOrderFailure = createAction('[Order] Add Order Failure', props<{ error: string; order?: IOrder }>());
 
 export const editOrder = createAction('[Order] Edit Order', props<{ orderId: string; order: IOrder }>());
 export const editOrderSuccess = createAction('[Order] Edit Order Success', props<{ orderId: string; order: IOrder }>());
-export const editOrderFailure = createAction('[Order] Edit Order Failure', props<{ error: string }>());
+export const editOrderFailure = createAction('[Order] Edit Order Failure', props<{ error: string; orderId: string }>());
 
 export const deleteOrder = createAction('[Order] Delete Order', props<{ orderId: string }>());
 export const deleteOrderSuccess = createAction('[Order] Delete Order Success', props<{ orderId: string }>());

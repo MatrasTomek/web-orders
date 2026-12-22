@@ -1,10 +1,11 @@
 import { Component, Input, OnDestroy, OnInit, Output, EventEmitter } from '@angular/core';
+import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { addCustomer } from '../store/actions/customer.actions';
+import { addCustomer, addCustomerFailure, addCustomerSuccess } from '../store/actions/customer.actions';
 import { FormGroup, FormControl, Validators } from '@angular/forms';
 import { ModalService } from 'src/app/services/modal.service';
 import ICustomer from '../models/customer.model';
-import { first, Observable } from 'rxjs';
+import { filter, first, Observable, Subject, take, takeUntil } from 'rxjs';
 import { selectAllCustomers } from '../store/selectors/customer.selectors';
 
 @Component({
@@ -17,11 +18,12 @@ export class AddCustomerModalComponent implements OnInit, OnDestroy {
 	@Input() kindOfCustomer?: 'client' | 'carrier' | null = null;
 	@Output() addUpdate = new EventEmitter();
 
-	constructor(public modal: ModalService, private store: Store) {}
+	constructor(public modal: ModalService, private store: Store, private actions$: Actions) {}
 
 	customers$: Observable<ICustomer[]> = this.store.select(selectAllCustomers);
 
 	inSubmission: boolean = false;
+	private destroy$ = new Subject<void>();
 
 	showAlert: boolean = false;
 	alertMsg: string = 'Proszę czekać, klient jest zapisywany.';
@@ -52,6 +54,7 @@ export class AddCustomerModalComponent implements OnInit, OnDestroy {
 	}
 
 	ngOnDestroy() {
+		this.destroy$.next();
 		this.modal.unregister('addCustomer');
 	}
 
@@ -64,6 +67,7 @@ export class AddCustomerModalComponent implements OnInit, OnDestroy {
 		const vat = this.customerForm.get('vat')?.value?.trim();
 
 		this.customers$.pipe(first()).subscribe((customers) => {
+			const customer = this.customerForm.value as ICustomer;
 			const vatExists = customers.some((customer) => customer.vat.trim() === vat);
 
 			if (vatExists) {
@@ -76,32 +80,30 @@ export class AddCustomerModalComponent implements OnInit, OnDestroy {
 				return;
 			}
 
-			try {
-				this.store.dispatch(addCustomer({ customer: this.customerForm.value as ICustomer }));
-			} catch (e) {
-				console.error(e);
-
-				this.alertMsg = 'Cos poszło nie tak, spróbuj jeszcze raz za chwilę.';
-				this.alertColor = 'warning';
+			const answer$ = this.actions$.pipe(
+				ofType(addCustomerSuccess, addCustomerFailure),
+				filter((action) => action.customer.vat === customer.vat),
+				take(1),
+				takeUntil(this.destroy$),
+			);
+			answer$.subscribe(({ type }) => {
 				this.inSubmission = false;
-
+				if (type === addCustomerFailure.type) {
+					// The reason is shown by the application; the form keeps the data.
+					this.showAlert = false;
+					return;
+				}
+				this.addUpdate.emit();
+				this.alertMsg = 'Sukces! Klient dodany.';
+				this.alertColor = 'success';
+				if (this.modal.isModalOpen('addCustomer')) {
+					this.closeModal('close');
+				}
 				setTimeout(() => {
 					this.showAlert = false;
-				}, 3000);
-
-				return;
-			}
-
-			this.addUpdate.emit();
-
-			this.alertMsg = 'Sukces! Klient dodany.';
-			this.alertColor = 'success';
-			this.inSubmission = false;
-			this.closeModal('close');
-
-			setTimeout(() => {
-				this.showAlert = false;
-			}, 2500);
+				}, 2500);
+			});
+			this.store.dispatch(addCustomer({ customer }));
 		});
 	}
 

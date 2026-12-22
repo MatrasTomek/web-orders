@@ -8,11 +8,11 @@ export const loadCustomersFailure = createAction('[Customer] Load Customers Fail
 
 export const addCustomer = createAction('[Customer] Add Customer', props<{ customer: ICustomer }>());
 export const addCustomerSuccess = createAction('[Customer] Add Customer Success', props<{ customer: ICustomer }>());
-export const addCustomerFailure = createAction('[Customer] Add Customer Failure', props<{ error: string }>());
+export const addCustomerFailure = createAction('[Customer] Add Customer Failure', props<{ error: string; customer: ICustomer }>());
 
 export const editCustomer = createAction('[Customer] Edit Customer', props<{ customer: ICustomer }>());
 export const editCustomerSuccess = createAction('[Customer] Edit Customer Success', props<{ customer: ICustomer }>());
-export const editCustomerFailure = createAction('[Customer] Edit Customer Failure', props<{ error: string }>());
+export const editCustomerFailure = createAction('[Customer] Edit Customer Failure', props<{ error: string; customer: ICustomer }>());
 
 export const deleteCustomer = createAction('[Customer] Delete Customer', props<{ customerId: string }>());
 export const deleteCustomerSuccess = createAction('[Customer] Delete Customer Success', props<{ customerId: string }>());

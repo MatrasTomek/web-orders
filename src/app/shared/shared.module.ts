@@ -9,11 +9,14 @@ import { TooltipModule } from 'primeng/tooltip';
 import { AlertComponent } from './alert/alert.component';
 import { TruncateTextModule } from './truncate-text/truncated-text.module';
 import { EditableCellComponent } from './editable-cell/editable-cell.component';
+import { ButtonModule } from 'primeng/button';
+import { LoadErrorComponent } from './load-error/load-error.component';
+import { SpinnerComponent } from './spinner/spinner.component';
 
 @NgModule({
-	declarations: [InputComponent, ModalComponent, AlertComponent, EditableCellComponent],
-	imports: [CommonModule, ReactiveFormsModule, FormsModule, NgxMaskDirective, InputTextModule, TooltipModule, TruncateTextModule],
-	exports: [InputComponent, ModalComponent, AlertComponent, EditableCellComponent],
+	declarations: [InputComponent, ModalComponent, AlertComponent, EditableCellComponent, SpinnerComponent, LoadErrorComponent],
+	imports: [CommonModule, ReactiveFormsModule, FormsModule, NgxMaskDirective, ButtonModule, InputTextModule, TooltipModule, TruncateTextModule],
+	exports: [InputComponent, ModalComponent, AlertComponent, EditableCellComponent, SpinnerComponent, LoadErrorComponent],
 	providers: [provideEnvironmentNgxMask()],
 })
 export class SharedModule {}

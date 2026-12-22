@@ -6,3 +6,7 @@ export const selectCustomerState = createFeatureSelector<CustomerState>('custome
 export const selectAllCustomers = createSelector(selectCustomerState, (state) => state.customers);
 
 export const selectCustomersLoading = createSelector(selectCustomerState, (state) => state.loading);
+
+export const selectCustomersLoadFailed = createSelector(selectCustomerState, (state) => state.loadFailed);
+
+export const selectCustomersLoaded = createSelector(selectCustomerState, (state) => state.loaded);

@@ -6,6 +6,7 @@
 		(activeIndexChange)="onActiveIndexChange($event)"
 		styleClass="mt-3 mb-3"
 	></p-steps>
+	<app-load-error *ngIf="customersFailed$ | async" (retry)="loadCustomers()"></app-load-error>
 	<div class="add-order-wrapper__forms forms">
 		<!-- Customer & Carrier -->
 
@@ -17,7 +18,7 @@
 				</div>
 				<div class="item-wrapper__buttons">
 					<p-dropdown
-						[options]="(customers$ | async) || []"
+						[options]="(clientOptions$ | async) || []"
 						[(ngModel)]="selectedCustomer"
 						optionLabel="name"
 						[filter]="true"
@@ -45,6 +46,7 @@
 										[maxRows]="1"
 										[maxVisibleChars]="50"
 									></app-truncate-text>
+									<small *ngIf="customer === savedClient">dane zapisane w zleceniu</small>
 								</div>
 							</div>
 						</ng-template>
@@ -80,7 +82,7 @@
 				</div>
 				<div class="item-wrapper__buttons">
 					<p-dropdown
-						[options]="(customers$ | async) || []"
+						[options]="(carrierOptions$ | async) || []"
 						[(ngModel)]="selectedCarrier"
 						optionLabel="name"
 						[filter]="true"
@@ -108,6 +110,7 @@
 										[maxRows]="1"
 										[maxVisibleChars]="50"
 									></app-truncate-text>
+									<small *ngIf="customer === savedCarrier">dane zapisane w zleceniu</small>
 								</div>
 							</div>
 						</ng-template>
@@ -325,4 +328,5 @@
 	</div>
 </div>
 <app-add-customer-modal (addUpdate)="addUpdate($event)" [kindOfCustomer]="kindOfCustomer"></app-add-customer-modal>
+<app-spinner *ngIf="isWaiting"></app-spinner>
 <app-alert *ngIf="showAlert" [color]="alertColor"> {{ alertMsg }}</app-alert>

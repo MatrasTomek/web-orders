@@ -1,5 +1,5 @@
 import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { RouteReuseStrategy, RouterModule, Routes } from '@angular/router';
 import { StartPageComponent } from './pages/start-page/start-page.component';
 import { OrdersPageComponent } from './pages/orders-page/orders-page.component';
 import { LoginPageComponent } from './pages/login-page/login-page.component';
@@ -10,11 +10,14 @@ import { DocsPageComponent } from './pages/docs-page/docs-page.component';
 import { ReportsPageComponent } from './pages/reports-page/reports-page.component';
 import { SettingsPageComponent } from './pages/settings-page/settings-page.component';
 import { AuthGuard } from './guards/auth.guard';
+import { DocsModeGuard } from './guards/docs-mode.guard';
+import { QueryReuseStrategy } from './utils/query-reuse-strategy';
 
 const routes: Routes = [
 	{
 		path: '',
 		component: StartPageComponent,
+		canActivate: [DocsModeGuard],
 	},
 	{
 		path: 'orders',
@@ -25,6 +28,8 @@ const routes: Routes = [
 		path: 'add-order',
 		component: AddOrderPageComponent,
 		canActivate: [AuthGuard],
+		// The edited or copied order is passed in the query parameters.
+		data: { recreateOnQueryChange: true },
 	},
 	{
 		path: 'customers',
@@ -49,11 +54,13 @@ const routes: Routes = [
 	{
 		path: 'about',
 		component: AboutComponent,
+		canActivate: [DocsModeGuard],
 	},
 ];
 
 @NgModule({
 	imports: [RouterModule.forRoot(routes)],
 	exports: [RouterModule],
+	providers: [{ provide: RouteReuseStrategy, useClass: QueryReuseStrategy }],
 })
 export class AppRoutingModule {}

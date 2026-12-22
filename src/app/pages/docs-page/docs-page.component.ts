@@ -1,20 +1,21 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { AngularFireAuth } from '@angular/fire/compat/auth';
 import { Store } from '@ngrx/store';
 import { Table } from 'primeng/table';
-import { Observable } from 'rxjs';
-import { IOrder, STANDALONE_CARRIER_NAME } from 'src/app/models/order.model';
+import { Observable, Subject, takeUntil } from 'rxjs';
+import { IDocumentRecord } from 'src/app/models/document-record.model';
+import { STANDALONE_CARRIER_NAME } from 'src/app/models/order.model';
 import { AuthService } from 'src/app/services/auth.service';
 import { ModalService } from 'src/app/services/modal.service';
-import { loadOrders } from 'src/app/store/actions/order.actions';
-import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
+import { loadDocuments } from 'src/app/store/actions/document.actions';
+import { selectAllDocuments, selectDocumentsLoadFailed } from 'src/app/store/selectors/document.selectors';
 
 @Component({
 	selector: 'app-docs-page',
 	templateUrl: './docs-page.component.html',
 	styleUrls: ['./docs-page.component.scss'],
 })
-export class DocsPageComponent implements OnInit {
+export class DocsPageComponent implements OnInit, OnDestroy {
 	@ViewChild('docsTb') docsTable!: Table;
 
 	credentials = { email: '', password: '' };
@@ -30,9 +31,9 @@ export class DocsPageComponent implements OnInit {
 		private store: Store,
 	) {}
 
-	orders$: Observable<IOrder[]> = this.store.select(selectAllOrders);
-	ordersList: IOrder[] = [];
-	activeOrder: IOrder | null = null;
+	orders$: Observable<IDocumentRecord[]> = this.store.select(selectAllDocuments);
+	ordersList: IDocumentRecord[] = [];
+	activeOrder: IDocumentRecord | null = null;
 	fieldsArray: string[] = [
 		'carrierDetails.name',
 		'orderDetails.loadPlace',
@@ -41,28 +42,30 @@ export class DocsPageComponent implements OnInit {
 		'orderDetails.unloadDate',
 	];
 
-	ngOnInit() {
-		this.orders$.subscribe((orders) => {
-			if (!orders || orders.length === 0) {
-				this.store.dispatch(loadOrders());
-			} else {
-				this.ordersList = orders.map((order) => {
-					if (order.isDocOnly && !order.carrierDetails?.name?.trim()) {
-						return {
-							...order,
-							carrierDetails: {
-								...order.carrierDetails,
-								name: STANDALONE_CARRIER_NAME,
-							},
-						};
-					}
+	readonly loadFailed$: Observable<boolean> = this.store.select(selectDocumentsLoadFailed);
+	private destroy$ = new Subject<void>();
 
-					return order;
-				});
-				// The modal must show the new document after a replacement.
-				this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
-			}
+	ngOnInit() {
+		this.orders$.pipe(takeUntil(this.destroy$)).subscribe((orders) => {
+			this.ordersList = orders.map((order) =>
+				order.isDocOnly && !order.carrierDetails?.name?.trim()
+					? { ...order, carrierDetails: { ...order.carrierDetails, name: STANDALONE_CARRIER_NAME } }
+					: order,
+			);
+			// The modal must show the new document after a replacement.
+			this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
 		});
+		// Always, because the records change together with the orders.
+		this.load();
+	}
+
+	load() {
+		this.store.dispatch(loadDocuments());
+	}
+
+	ngOnDestroy() {
+		this.destroy$.next();
+		this.destroy$.complete();
 	}
 
 	handleInput(event: Event) {
@@ -84,13 +87,7 @@ export class DocsPageComponent implements OnInit {
 		this.inSubmission = true;
 
 		try {
-			const userCredential = await this.fireAuth.signInWithEmailAndPassword(this.credentials.email, this.credentials.password);
-			if (userCredential.user) {
-				const userData = await this.auth.getUserData(userCredential.user.uid);
-				if (userData?.docsOnly) {
-					this.auth.isDocsOnlyUser$.next(true);
-				}
-			}
+			await this.fireAuth.signInWithEmailAndPassword(this.credentials.email, this.credentials.password);
 			this.auth.setDocsMode(true);
 		} catch (e) {
 			this.alertMsg = 'Błędny login lub hasło.';
@@ -99,7 +96,7 @@ export class DocsPageComponent implements OnInit {
 		}
 	}
 
-	openDocsModal($event: Event, order: IOrder) {
+	openDocsModal($event: Event, order: IDocumentRecord) {
 		$event.preventDefault();
 		this.activeOrder = order;
 		this.modal.toggleModal('docsModal');
@@ -135,7 +132,7 @@ export class DocsPageComponent implements OnInit {
 		return path.split('.').reduce((acc, key) => acc && acc[key], obj);
 	}
 
-	formatRoute(order: IOrder): string {
+	formatRoute(order: IDocumentRecord): string {
 		const loadPlace = order?.orderDetails?.loadPlace?.trim() || '';
 		const unloadPlace = order?.orderDetails?.unloadPlace?.trim() || '';
 

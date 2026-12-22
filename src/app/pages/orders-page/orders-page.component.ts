@@ -3,13 +3,13 @@ import { Router } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { Table } from 'primeng/table';
-import { Observable, Subject, takeUntil } from 'rxjs';
+import { filter, Observable, Subject, take, takeUntil } from 'rxjs';
 import { IOrder, isStandaloneDocumentOrder } from 'src/app/models/order.model';
 import { ModalService } from 'src/app/services/modal.service';
 import { CellOption } from 'src/app/shared/editable-cell/editable-cell.component';
 import { deleteOrder, loadOrders, patchOrder } from 'src/app/store/actions/order.actions';
 import { loadSettings, loadSettingsFailure } from 'src/app/store/actions/settings.actions';
-import { selectAllOrders } from 'src/app/store/selectors/order.selectors';
+import { selectAllOrders, selectOrdersLoaded, selectOrdersLoadFailed } from 'src/app/store/selectors/order.selectors';
 import { selectMarginPercent } from 'src/app/store/selectors/settings.selectors';
 import { formatCents, formatPercent, toCents } from 'src/app/utils/money';
 import { getPath } from 'src/app/utils/object-path';
@@ -49,20 +49,24 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 	readonly formatPercent = formatPercent;
 	readonly editorValue = editorValue;
 
+	readonly loadFailed$: Observable<boolean> = this.store.select(selectOrdersLoadFailed);
 	private destroy$ = new Subject<void>();
 
 	ngOnInit() {
 		this.orders$.pipe(takeUntil(this.destroy$)).subscribe((orders) => {
-			if (!orders || orders.length === 0) {
-				this.store.dispatch(loadOrders());
-			} else {
-				this.ordersList = syncRows(
-					this.ordersList,
-					orders.filter((order) => !isStandaloneDocumentOrder(order)),
-				);
-				this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
-			}
+			this.ordersList = syncRows(
+				this.ordersList,
+				orders.filter((order) => !isStandaloneDocumentOrder(order)),
+			);
+			this.activeOrder = this.ordersList.find((order) => order.id === this.activeOrder?.id) ?? this.activeOrder;
 		});
+		this.store
+			.select(selectOrdersLoaded)
+			.pipe(
+				take(1),
+				filter((loaded) => !loaded),
+			)
+			.subscribe(() => this.load());
 
 		this.store
 			.select(selectMarginPercent)
@@ -77,6 +81,10 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 
 		this.selectedColumns = this.cols.filter((col) => col.selected);
 		this.fieldsArray = this.cols.filter((col) => !col.hidden).map((col) => col.field);
+	}
+
+	load() {
+		this.store.dispatch(loadOrders());
 	}
 
 	ngOnDestroy() {

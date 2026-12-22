@@ -1,9 +1,9 @@
 import { Injectable } from '@angular/core';
 import { CanActivate, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
-import { combineLatest } from 'rxjs';
-import { map, take } from 'rxjs/operators';
+import { filter, map, take } from 'rxjs/operators';
 
+/** Lets in only users with full access. */
 @Injectable({
 	providedIn: 'root',
 })
@@ -14,19 +14,10 @@ export class AuthGuard implements CanActivate {
 	) {}
 
 	canActivate() {
-		return combineLatest([this.auth.isAuthenticated$, this.auth.docsMode$]).pipe(
+		return this.auth.access$.pipe(
+			filter((access) => access !== 'pending'),
 			take(1),
-			map(([isAuthenticated, docsMode]) => {
-				if (!isAuthenticated) {
-					this.router.navigateByUrl('/');
-					return false;
-				}
-				if (docsMode) {
-					this.router.navigateByUrl('/docs');
-					return false;
-				}
-				return true;
-			}),
+			map((access) => access === 'full' || this.router.parseUrl(access === 'docs' ? '/docs' : '/')),
 		);
 	}
 }

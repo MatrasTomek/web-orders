@@ -1,23 +1,15 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
 import { ConfirmationModalComponent } from './confirmation-modal.component';
 
 describe('ConfirmationModalComponent', () => {
-  let component: ConfirmationModalComponent;
-  let fixture: ComponentFixture<ConfirmationModalComponent>;
+	it('confirms for the active item and closes', () => {
+		const toggleModal = jasmine.createSpy('toggleModal');
+		const component = new ConfirmationModalComponent({ toggleModal } as any);
+		const confirmed: unknown[] = [];
+		component.confirmationFn.subscribe((id) => confirmed.push(id));
+		component.activeItemId = '7';
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ ConfirmationModalComponent ]
-    })
-    .compileComponents();
-
-    fixture = TestBed.createComponent(ConfirmationModalComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+		component.confirmationFunction();
+		expect(confirmed).toEqual(['7']);
+		expect(toggleModal).toHaveBeenCalledOnceWith('confirmationModal');
+	});
 });

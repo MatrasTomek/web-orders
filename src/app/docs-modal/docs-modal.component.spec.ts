@@ -1,11 +1,11 @@
 import { SimpleChange } from '@angular/core';
 import { Action } from '@ngrx/store';
 import { Subject } from 'rxjs';
-import { patchOrder, patchOrderFailure, patchOrderSuccess } from '../store/actions/order.actions';
+import { attachDocument, attachDocumentFailure, attachDocumentSuccess } from '../store/actions/document.actions';
 import { DocsModalComponent } from './docs-modal.component';
 
 describe('DocsModalComponent', () => {
-	const saved = { orderId: '1', changes: { documentUrl: 'url' } };
+	const saved = { id: '1', documentUrl: 'url' };
 	let component: DocsModalComponent;
 	let uploaded$: Subject<{ url: string }>;
 	let actions$: Subject<Action>;
@@ -17,7 +17,12 @@ describe('DocsModalComponent', () => {
 		uploaded$ = new Subject();
 		actions$ = new Subject();
 		dispatch = jasmine.createSpy('dispatch');
-		component = new DocsModalComponent({ isModalOpen: () => isOpen } as any, { dispatch } as any, { uploadDocument: () => uploaded$ } as any, actions$ as any);
+		component = new DocsModalComponent(
+			{ isModalOpen: () => isOpen } as any,
+			{ dispatch } as any,
+			{ uploadDocument: () => uploaded$ } as any,
+			actions$ as any,
+		);
 		component.activeOrder = { id: '1', orderNumber: '1/GRU/2026' } as any;
 		component.selectedFile = new File([], 'a.pdf');
 		component.upload();
@@ -25,16 +30,16 @@ describe('DocsModalComponent', () => {
 
 	it('reports success only after the order is saved', () => {
 		uploaded$.next({ url: 'url' });
-		expect(dispatch).toHaveBeenCalledOnceWith(patchOrder(saved));
+		expect(dispatch).toHaveBeenCalledOnceWith(attachDocument({ ...saved, isDocOnly: false }));
 		expect(component.successMessage).toBe('');
-		actions$.next(patchOrderSuccess(saved));
+		actions$.next(attachDocumentSuccess(saved));
 		expect(component.successMessage).not.toBe('');
 		expect(component.isUploading).toBeFalse();
 	});
 
 	it('reports an error when the order could not be saved', () => {
 		uploaded$.next({ url: 'url' });
-		actions$.next(patchOrderFailure({ ...saved, error: 'denied' }));
+		actions$.next(attachDocumentFailure({ ...saved, error: 'denied' }));
 		expect(component.successMessage).toBe('');
 		expect(component.errorMessage).toContain('nie udało się zapisać');
 	});
@@ -42,8 +47,8 @@ describe('DocsModalComponent', () => {
 	it('saves the document in the order it was sent for, even when another one is open by then', () => {
 		component.activeOrder = { id: '2' } as any;
 		uploaded$.next({ url: 'url' });
-		expect(dispatch).toHaveBeenCalledOnceWith(patchOrder(saved));
-		actions$.next(patchOrderSuccess(saved));
+		expect(dispatch).toHaveBeenCalledOnceWith(attachDocument({ ...saved, isDocOnly: false }));
+		actions$.next(attachDocumentSuccess(saved));
 		expect(component.successMessage).toBe('');
 		expect(component.isUploading).toBeFalse();
 	});

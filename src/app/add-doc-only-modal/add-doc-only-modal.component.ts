@@ -1,10 +1,13 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { AbstractControl, FormControl, ValidationErrors, Validators } from '@angular/forms';
+import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { IOrder, STANDALONE_CARRIER_NAME } from '../models/order.model';
+import { filter, take } from 'rxjs';
+import { IDocumentRecord } from '../models/document-record.model';
+import { STANDALONE_CARRIER_NAME } from '../models/order.model';
 import { ModalService } from '../services/modal.service';
-import { DocumentService } from '../services/document.service';
-import { addOrder } from '../store/actions/order.actions';
+import { DocumentService, uploadErrorMessage } from '../services/document.service';
+import { addDocument, addDocumentFailure, addDocumentSuccess } from '../store/actions/document.actions';
 
 // Samo `required` przepuszcza ciąg spacji — trasa musi mieć realną treść.
 // Zwracamy klucz `required`, żeby app-input pokazał istniejący komunikat.
@@ -38,6 +41,7 @@ export class AddDocOnlyModalComponent implements OnInit, OnDestroy {
 		public modal: ModalService,
 		private store: Store,
 		private documentService: DocumentService,
+		private actions$: Actions,
 	) {}
 
 	ngOnInit(): void {
@@ -69,36 +73,44 @@ export class AddDocOnlyModalComponent implements OnInit, OnDestroy {
 		this.errorMessage = '';
 		this.successMessage = '';
 
-		this.documentService.uploadDocument(this.selectedFile!, STANDALONE_CARRIER_NAME, this.unloadDate.value).subscribe({
-			next: (response) => {
-				const newOrder: IOrder = {
-					isDocOnly: true,
-					clientDetails: { adress: '', name: '', vat: '' },
-					carrierDetails: { adress: '', name: STANDALONE_CARRIER_NAME, vat: '' },
-					orderDetails: {
-						loadDate: this.loadDate.value ? new Date(this.loadDate.value).getTime() : null,
-						loadHrs: '',
-						loadPlace: this.route.value!.trim(),
-						loadAddress: '',
-						unloadDate: new Date(this.unloadDate.value!).getTime(),
-						unloadHrs: '',
-						unloadPlace: '',
-						unloadAddress: '',
-					},
-					conditions: { customerTerm: '', customerFreight: '', carrierTerm: '', carrierFreight: '' },
-					documentUrl: response.url,
-				};
-
-				this.store.dispatch(addOrder({ Order: newOrder }));
-				this.successMessage = 'Dokument został dodany pomyślnie.';
-				this.isUploading = false;
-				this.resetForm();
+		// Taken now, because closing the modal during the upload clears the form.
+		const document: IDocumentRecord = {
+			isDocOnly: true,
+			carrierDetails: { name: STANDALONE_CARRIER_NAME },
+			orderDetails: {
+				loadDate: this.loadDate.value?.getTime() ?? null,
+				loadPlace: this.route.value!.trim(),
+				unloadDate: this.unloadDate.value!.getTime(),
+				unloadPlace: '',
 			},
-			error: () => {
-				this.errorMessage = 'Błąd podczas przesyłania pliku. Spróbuj ponownie.';
+		};
+
+		this.documentService.uploadDocument(this.selectedFile!, STANDALONE_CARRIER_NAME, this.unloadDate.value).subscribe({
+			next: ({ url }) => this.save({ ...document, documentUrl: url }),
+			error: (error) => {
+				this.errorMessage = uploadErrorMessage(error);
 				this.isUploading = false;
 			},
 		});
+	}
+
+	private save(document: IDocumentRecord): void {
+		this.actions$
+			.pipe(
+				ofType(addDocumentSuccess, addDocumentFailure),
+				filter((action) => action.document.documentUrl === document.documentUrl),
+				take(1),
+			)
+			.subscribe(({ type }) => {
+				this.isUploading = false;
+				if (type === addDocumentFailure.type) {
+					this.errorMessage = 'Plik został przesłany, ale nie udało się go zapisać. Spróbuj ponownie.';
+				} else if (this.modal.isModalOpen('addDocOnlyModal')) {
+					this.successMessage = 'Dokument został dodany pomyślnie.';
+					this.resetForm();
+				}
+			});
+		this.store.dispatch(addDocument({ document }));
 	}
 
 	resetForm(): void {

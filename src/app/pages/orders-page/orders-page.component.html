@@ -7,6 +7,8 @@
 
 	<p *ngIf="percentFailed" class="form-warning">Nie udało się wczytać procentu z ustawień, dlatego zysk nie jest liczony.</p>
 
+	<app-load-error *ngIf="loadFailed$ | async" (retry)="load()"></app-load-error>
+
 	<!-- Układ 1 (do 1020px): karty zamiast tabeli -->
 	<div class="orders-cards mt-4">
 		<span class="p-input-icon-left orders-cards__search">

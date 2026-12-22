@@ -1,23 +1,12 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { of } from 'rxjs';
+import { loadCustomers } from 'src/app/store/actions/customer.actions';
+import { loadOrders } from 'src/app/store/actions/order.actions';
 import { StartPageComponent } from './start-page.component';
 
 describe('StartPageComponent', () => {
-  let component: StartPageComponent;
-  let fixture: ComponentFixture<StartPageComponent>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ StartPageComponent ]
-    })
-    .compileComponents();
-
-    fixture = TestBed.createComponent(StartPageComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+	it('loads customers and orders', () => {
+		const dispatch = jasmine.createSpy('dispatch');
+		new StartPageComponent({} as any, {} as any, { dispatch, select: () => of([]) } as any).ngOnInit();
+		expect(dispatch.calls.allArgs()).toEqual([[loadCustomers()], [loadOrders()]]);
+	});
 });

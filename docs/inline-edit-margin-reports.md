@@ -26,7 +26,7 @@ How the features work, what was decided and what the reviews found. The original
 
 ## Requirements outside this repository
 
-Firestore security rules must let a user read and update their own `users/{uid}` document. Otherwise the percent cannot be saved, and the application says so.
+Firestore security rules must let a user read and update their own `users/{uid}` document. Otherwise the percent cannot be saved, and the application says so. See "Firestore rules" below.
 
 ## What the reviews found
 
@@ -38,10 +38,25 @@ Two independent reviewers checked the branch; one of them checked the fixes thre
 
 ## Tests
 
-14 generated "should create" specs already failed on `main` for lack of providers and still fail. No other spec fails.
+The whole suite passes. The generated "should create" specs, which failed on `main` for lack of providers, were replaced with tests of behaviour.
 
-## Known limits, present before this work
+## Older defects fixed on top
 
-- `docsMode$` is kept in memory only, so a documents-only user who reloads the page passes `AuthGuard`. Real protection depends on the Firestore rules.
-- Saving the customer form for a customer without an email or phone sends `undefined`, which Firestore rejects.
-- Saving an existing order in the order form fails with `date.getMonth is not a function` unless the loading date is picked again.
+- **Order form:** stored dates (milliseconds, ISO text or a Timestamp) are turned into `Date` when an order is opened, so it saves without picking them again. An order also keeps its own client and carrier when their data was changed or deleted later; the dropdown used to clear them. A copied order takes the current customer data instead.
+- **Documents-only access:** `AuthService.access$` reads `docsOnly` from `users/{uid}` on every start, so a reload no longer opens the whole application. If that document cannot be read, the user gets full access; the alternative would lock everybody out when the rules forbid the read. Real protection depends on the Firestore rules.
+- **Customer form:** a missing email or phone is saved as an empty text instead of `undefined`, which Firestore rejects.
+- **Order numbers:** the year `2026` was fixed in the code, so numbers would have repeated from January 2027. The number is now reserved while saving, in a Firestore transaction on `counters/orders-<year>`, so two users never get the same one and the number of a deleted order is not given again. The counter also looks at the saved orders, so it needs no setup and continues after the highest existing number; a year without orders starts from 10. When the server does not answer within 15 seconds, the order is not saved and the form stays open. When the rules do not allow `counters` yet, the number follows the highest saved order, without those two guarantees.
+- **Mixed orders in the form:** Angular kept the open form when only the query parameters changed, so "Dodaj zlecenie" clicked during an edit showed the edited order, and Back followed by a save could overwrite it. `QueryReuseStrategy` now opens a new form every time.
+
+- **Old dates:** Timestamps saved before October 2024 are turned into milliseconds when orders are loaded, so tables, filters and reports can read them.
+- **Silent failures:** a failed adding, saving or deleting of an order or customer is reported by the application, also after the user left the page. Deleting used to look successful even when the server refused it. Forms now wait for the answer of the server and keep the typed data when it refuses.
+- **Failed loading:** lists read a complete answer from the server and offer to load again when it fails. Before, a list opened offline or right after adding an order could show only a part of the data.
+- **Empty database:** the lists asked for the data again and again when there were no orders or customers, and still showed the last record after it was deleted.
+
+## Firestore rules
+
+`docs/firestore.rules` is a proposal that covers everything the application does, including `counters`. It was tested in the Firestore emulator, not against the real project. The rules used in production are not in this repository, so compare them before publishing. Accounts, the `documents` collection and the deployment steps are described in `docs/access-and-documents.md`.
+
+## Known limits
+
+- A number reserved for an order that was not saved in the end stays unused, so the numbering may have gaps.

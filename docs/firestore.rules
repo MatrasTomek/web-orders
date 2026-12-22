@@ -1,0 +1,93 @@
+// Proposal. Compare it with the rules used now (Firebase console > Firestore Database > Rules) before publishing.
+// Not deployed from this repository. Publish it together with the application, see docs/access-and-documents.md.
+//
+// Only accounts with a `users/{uid}` document get in, because anybody can create an account through the public Firebase API.
+rules_version = '2';
+service cloud.firestore {
+	match /databases/{database}/documents {
+		function signedIn() {
+			return request.auth != null;
+		}
+		function me() {
+			return /databases/$(database)/documents/users/$(request.auth.uid);
+		}
+		// Nobody can create this document for themselves.
+		function member() {
+			return signedIn() && exists(me());
+		}
+		function fullAccess() {
+			return member() && get(me()).data.get('docsOnly', false) != true;
+		}
+		function changedOnly(fields) {
+			return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+		}
+
+		// Files are stored by php/upload.php. The address is opened by other users, so no other one is accepted.
+		function uploadedFile() {
+			return request.resource.data.documentUrl.matches('https?://(www[.])?zlecenia[.]developerweb[.]pl/.*uploads/.*');
+		}
+
+		match /users/{uid} {
+			allow read: if signedIn() && request.auth.uid == uid;
+			// Only a documents-only account made for somebody else. Full access is given in the Firebase console.
+			allow create: if fullAccess() && request.auth.uid != uid && request.resource.data.docsOnly == true;
+			// Nobody can lift their own limit.
+			allow update: if signedIn() && request.auth.uid == uid &&
+				!request.resource.data.diff(resource.data).affectedKeys().hasAny(['docsOnly']);
+		}
+
+		match /orders/{id} {
+			function record() {
+				return /databases/$(database)/documents/documents/$(id);
+			}
+
+			// The conditions on the record refuse writes of an application version that does not know the documents.
+			allow read: if fullAccess();
+			allow delete: if fullAccess() && !existsAfter(record());
+			// Without its record an order would be missing on the documents page.
+			allow create: if fullAccess() && existsAfter(record());
+			allow update: if fullAccess() || (
+				member() && changedOnly(['documentUrl']) && uploadedFile() &&
+				getAfter(record()).data.documentUrl == request.resource.data.documentUrl
+			);
+		}
+
+		// What the documents page shows. Documents-only users read it, so it must never hold freights or client data.
+		match /documents/{id} {
+			function onlyPublicFields() {
+				let data = request.resource.data;
+				return data.keys().hasOnly(['carrierDetails', 'orderDetails', 'documentUrl', 'isDocOnly']) &&
+					data.get('carrierDetails', {}).keys().hasOnly(['name']) &&
+					data.get('orderDetails', {}).keys().hasOnly(['loadDate', 'loadPlace', 'unloadDate', 'unloadPlace']);
+			}
+
+			allow read: if member();
+			allow create: if onlyPublicFields() && (
+				fullAccess() || (
+					member() && request.resource.data.get('isDocOnly', false) == true && uploadedFile() &&
+					request.resource.data.carrierDetails.name is string &&
+					request.resource.data.orderDetails.loadPlace is string &&
+					request.resource.data.orderDetails.unloadPlace is string
+				)
+			);
+			allow update: if onlyPublicFields() && (fullAccess() || (member() && changedOnly(['documentUrl']) && uploadedFile()));
+			allow delete: if fullAccess();
+		}
+
+		// Remembers that the orders saved before the collection above existed have been copied to it.
+		match /migrations/{id} {
+			allow read, write: if fullAccess();
+		}
+
+		match /customers/{id} {
+			allow read, write: if fullAccess();
+		}
+
+		// The last order number given in every year. It may only grow.
+		match /counters/{id} {
+			allow read: if fullAccess();
+			allow create: if fullAccess() && request.resource.data.last is int;
+			allow update: if fullAccess() && request.resource.data.last is int && request.resource.data.last > resource.data.last;
+		}
+	}
+}

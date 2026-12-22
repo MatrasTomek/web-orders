@@ -1,5 +1,5 @@
-<ng-container *ngIf="(auth.docsMode$ | async) && (auth.isAuthenticated$ | async); else fullApp">
-	<header id="header">
+<ng-container *ngIf="auth.access$ | async as access">
+	<header *ngIf="access === 'docs' || access === 'blocked'" id="header">
 		<nav class="flex align-items-center justify-content-between nav-wrapper">
 			<div class="nav-wrapper__link">
 				<a routerLink="/docs">WebOrders</a>
@@ -13,24 +13,19 @@
 			</div>
 		</nav>
 	</header>
-	<router-outlet></router-outlet>
-</ng-container>
+	<app-nav *ngIf="access === 'none' || access === 'full'"></app-nav>
 
-<ng-template #fullApp>
-	<app-nav></app-nav>
-	<ng-container *ngIf="!(auth.isAuthenticated$ | async); else startPage">
-		<app-login-page *ngIf="!isDocsRoute(); else docsRoute"></app-login-page>
-		<ng-template #docsRoute>
-			<router-outlet></router-outlet>
-		</ng-template>
-	</ng-container>
-	<ng-template #startPage>
-		<router-outlet></router-outlet>
-	</ng-template>
-	<app-register-modal *ngIf="!(auth.isAuthenticatesWithDelay$ | async)"></app-register-modal>
-</ng-template>
+	<app-login-page *ngIf="access === 'none' && !isDocsRoute()"></app-login-page>
+	<router-outlet *ngIf="showsPage(access)"></router-outlet>
+
+	<div *ngIf="access === 'blocked'" class="page-wrapper">
+		<p>To konto nie ma dostępu do aplikacji. Skontaktuj się z administratorem.</p>
+	</div>
+
+	<app-spinner *ngIf="access === 'pending'"></app-spinner>
+</ng-container>
 
 <app-login-modal></app-login-modal>
 <app-add-docs-user-modal></app-add-docs-user-modal>
 <app-spinner *ngIf="showSpinner$ | async"></app-spinner>
-<app-alert *ngIf="saveFailed$ | async" color="warning">Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.</app-alert>
+<app-alert *ngIf="failureMessage$ | async as message" color="warning">{{ message }}</app-alert>

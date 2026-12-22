@@ -24,6 +24,9 @@ export interface CustomerState {
 	pending: PendingWrites;
 	error: string | null;
 	loading: boolean;
+	loadFailed: boolean;
+	/** Whether the whole list has been read; a single added record does not count. */
+	loaded: boolean;
 }
 
 export const initialState: CustomerState = {
@@ -31,6 +34,8 @@ export const initialState: CustomerState = {
 	pending: {},
 	error: null,
 	loading: false,
+	loadFailed: false,
+	loaded: false,
 };
 
 const records = ({ customers, pending }: CustomerState): Records<ICustomer> => ({ items: customers, pending });
@@ -39,13 +44,13 @@ const withRecords = (state: CustomerState, { items, pending }: Records<ICustomer
 
 export const customerReducer = createReducer(
 	initialState,
-	on(loadCustomers, (state) => ({ ...state, loading: true })),
-	on(loadCustomersSuccess, (state, { customers }) => ({ ...state, customers, loading: false })),
-	on(loadCustomersFailure, (state, { error }) => ({ ...state, error, loading: false })),
+	on(loadCustomers, (state) => ({ ...state, loading: true, loadFailed: false })),
+	on(loadCustomersSuccess, (state, { customers }) => ({ ...state, customers, loading: false, loaded: true })),
+	on(loadCustomersFailure, (state, { error }) => ({ ...state, error, loading: false, loadFailed: true })),
 	on(addCustomer, (state) => ({ ...state, loading: true })),
 	on(addCustomerSuccess, (state, { customer }) => ({
 		...state,
-		customers: [customer, ...state.customers],
+		customers: [customer, ...state.customers.filter(({ id }) => id !== customer.id)],
 		loading: false,
 	})),
 	on(addCustomerFailure, (state, { error }) => ({ ...state, error, loading: false })),
